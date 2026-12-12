@@ -1,0 +1,289 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isTokenAdmin() {
+      return isVerified() && request.auth.token.email == 'zhafirasamsir@gmail.com';
+    }
+
+    function isAdmin() {
+      return isTokenAdmin() || (
+        isVerified() &&
+        exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
+        get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin'
+      );
+    }
+
+    function isValidUser(data) {
+      return data.keys().hasAll(['uid', 'email', 'displayName', 'role', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['uid', 'email', 'displayName', 'role', 'createdAt', 'updatedAt']) &&
+        isValidId(data.uid) &&
+        data.email is string && data.email.size() >= 3 && data.email.size() <= 180 &&
+        data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 120 &&
+        data.role is string && data.role in ['admin', 'member'] &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidBook(data) {
+      return data.keys().hasAll([
+          'id', 'title', 'author', 'category', 'isbn', 'year', 'pageCount',
+          'synopsis', 'coverUrl', 'pdfFileId', 'pdfFileName', 'fileSizeBytes',
+          'totalCopies', 'availableCopies', 'isSeeded', 'uploadedBy', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'id', 'title', 'author', 'category', 'isbn', 'year', 'pageCount',
+          'synopsis', 'coverUrl', 'pdfFileId', 'pdfFileName', 'fileSizeBytes',
+          'totalCopies', 'availableCopies', 'isSeeded', 'uploadedBy', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidId(data.id) &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 200 &&
+        data.author is string && data.author.size() >= 1 && data.author.size() <= 120 &&
+        data.category is string && data.category.size() >= 1 && data.category.size() <= 80 &&
+        data.isbn is string && data.isbn.size() >= 1 && data.isbn.size() <= 40 &&
+        data.year is int && data.year >= 1400 && data.year <= 2100 &&
+        data.pageCount is int && data.pageCount >= 1 && data.pageCount <= 20000 &&
+        data.synopsis is string && data.synopsis.size() >= 1 && data.synopsis.size() <= 1500 &&
+        data.coverUrl is string && data.coverUrl.size() >= 1 && data.coverUrl.size() <= 500 &&
+        data.pdfFileId is string && data.pdfFileId.size() >= 5 && data.pdfFileId.size() <= 160 &&
+        data.pdfFileId.matches('^[a-zA-Z0-9_.\\-]+\\.pdf$') &&
+        data.pdfFileName is string && data.pdfFileName.size() >= 1 && data.pdfFileName.size() <= 200 &&
+        data.fileSizeBytes is int && data.fileSizeBytes >= 1 && data.fileSizeBytes <= 52428800 &&
+        data.totalCopies is int && data.totalCopies >= 1 && data.totalCopies <= 500 &&
+        data.availableCopies is int && data.availableCopies >= 0 && data.availableCopies <= data.totalCopies &&
+        data.isSeeded is bool &&
+        isValidId(data.uploadedBy) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidLoan(data) {
+      return data.keys().hasAll([
+          'id', 'bookId', 'bookTitle', 'bookAuthor', 'bookCoverUrl', 'pdfFileId',
+          'userId', 'userName', 'userEmail', 'status', 'lastReadPage',
+          'borrowedAt', 'dueAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'id', 'bookId', 'bookTitle', 'bookAuthor', 'bookCoverUrl', 'pdfFileId',
+          'userId', 'userName', 'userEmail', 'status', 'lastReadPage',
+          'borrowedAt', 'dueAt', 'returnedAt', 'lastNotifiedAt', 'updatedAt'
+        ]) &&
+        isValidId(data.id) &&
+        isValidId(data.bookId) &&
+        isValidId(data.userId) &&
+        data.bookTitle is string && data.bookTitle.size() >= 1 && data.bookTitle.size() <= 200 &&
+        data.bookAuthor is string && data.bookAuthor.size() >= 1 && data.bookAuthor.size() <= 120 &&
+        data.bookCoverUrl is string && data.bookCoverUrl.size() >= 1 && data.bookCoverUrl.size() <= 500 &&
+        data.pdfFileId is string && data.pdfFileId.size() >= 5 && data.pdfFileId.size() <= 160 &&
+        data.pdfFileId.matches('^[a-zA-Z0-9_.\\-]+\\.pdf$') &&
+        data.userName is string && data.userName.size() >= 1 && data.userName.size() <= 120 &&
+        data.userEmail is string && data.userEmail.size() >= 3 && data.userEmail.size() <= 180 &&
+        data.status is string && data.status in ['active', 'overdue', 'returned'] &&
+        data.lastReadPage is int && data.lastReadPage >= 1 && data.lastReadPage <= 20000 &&
+        data.borrowedAt is timestamp &&
+        data.dueAt is timestamp &&
+        data.updatedAt is timestamp &&
+        (!('returnedAt' in data) || data.returnedAt is timestamp) &&
+        (!('lastNotifiedAt' in data) || data.lastNotifiedAt is timestamp);
+    }
+
+    function isValidNotification(data) {
+      return data.keys().hasAll([
+          'id', 'userId', 'userEmail', 'userName', 'loanId', 'bookId', 'bookTitle',
+          'type', 'title', 'message', 'overdueDays', 'isRead', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'id', 'userId', 'userEmail', 'userName', 'loanId', 'bookId', 'bookTitle',
+          'type', 'title', 'message', 'overdueDays', 'isRead', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidId(data.id) &&
+        isValidId(data.userId) &&
+        isValidId(data.loanId) &&
+        isValidId(data.bookId) &&
+        data.userEmail is string && data.userEmail.size() >= 3 && data.userEmail.size() <= 180 &&
+        data.userName is string && data.userName.size() >= 1 && data.userName.size() <= 120 &&
+        data.bookTitle is string && data.bookTitle.size() >= 1 && data.bookTitle.size() <= 200 &&
+        data.type is string && data.type in ['overdue_auto', 'due_soon', 'admin_reminder'] &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 160 &&
+        data.message is string && data.message.size() >= 1 && data.message.size() <= 600 &&
+        data.overdueDays is int && data.overdueDays >= 0 && data.overdueDays <= 3650 &&
+        data.isRead is bool &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    match /test/connection {
+      allow get: if isSignedIn();
+      allow write: if false;
+    }
+
+    match /users/{userId} {
+      allow get: if isSignedIn() && isValidId(userId) && (request.auth.uid == userId || isAdmin());
+      allow list: if isSignedIn() && (resource.data.uid == request.auth.uid || isTokenAdmin());
+      allow create: if isVerified() &&
+        isValidId(userId) &&
+        isValidUser(incoming()) &&
+        incoming().uid == userId &&
+        incoming().uid == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        (incoming().role == 'member' || (incoming().role == 'admin' && isTokenAdmin()));
+      allow update: if isVerified() &&
+        isValidId(userId) &&
+        isValidUser(incoming()) &&
+        incoming().uid == existing().uid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        (
+          isAdmin() ||
+          (
+            request.auth.uid == userId &&
+            incoming().role == existing().role &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'email', 'updatedAt'])
+          )
+        );
+      allow delete: if false;
+    }
+
+    match /books/{bookId} {
+      allow get: if isValidId(bookId);
+      allow list: if true;
+      allow create: if isVerified() &&
+        isValidId(bookId) &&
+        isValidBook(incoming()) &&
+        incoming().id == bookId &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        (
+          isAdmin() ||
+          (
+            incoming().isSeeded == true &&
+            bookId in ['book_filosofi_nusantara', 'book_algoritma_klasik', 'book_arsitektur_tropis', 'book_ekonomi_hijau'] &&
+            incoming().uploadedBy == request.auth.uid
+          )
+        );
+      allow update: if isVerified() &&
+        isValidId(bookId) &&
+        isValidBook(incoming()) &&
+        incoming().id == existing().id &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().uploadedBy == existing().uploadedBy &&
+        incoming().updatedAt == request.time &&
+        (
+          isAdmin() ||
+          (
+            incoming().diff(existing()).affectedKeys().hasOnly(['availableCopies', 'updatedAt']) &&
+            (
+              (incoming().availableCopies == existing().availableCopies - 1 && existing().availableCopies >= 1) ||
+              (incoming().availableCopies == existing().availableCopies + 1 && existing().availableCopies < existing().totalCopies)
+            )
+          )
+        );
+      allow delete: if isValidId(bookId) && isAdmin();
+    }
+
+    match /loans/{loanId} {
+      allow get: if isSignedIn() && isValidId(loanId) && (existing().userId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (resource.data.userId == request.auth.uid || isTokenAdmin());
+      allow create: if isVerified() &&
+        isValidId(loanId) &&
+        isValidLoan(incoming()) &&
+        incoming().id == loanId &&
+        incoming().borrowedAt == request.time &&
+        incoming().updatedAt == request.time &&
+        exists(/databases/$(database)/documents/books/$(incoming().bookId)) &&
+        !('returnedAt' in incoming()) &&
+        (
+          isAdmin() ||
+          (
+            incoming().userId == request.auth.uid &&
+            incoming().status == 'active' &&
+            incoming().dueAt > request.time
+          )
+        );
+      allow update: if isVerified() &&
+        isValidId(loanId) &&
+        isValidLoan(incoming()) &&
+        incoming().id == existing().id &&
+        incoming().userId == existing().userId &&
+        incoming().bookId == existing().bookId &&
+        incoming().borrowedAt == existing().borrowedAt &&
+        incoming().updatedAt == request.time &&
+        (
+          isAdmin() ||
+          (
+            existing().userId == request.auth.uid &&
+            existing().status != 'returned' &&
+            (
+              incoming().diff(existing()).affectedKeys().hasOnly(['lastReadPage', 'updatedAt']) ||
+              (
+                existing().status == 'active' &&
+                incoming().status == 'overdue' &&
+                incoming().diff(existing()).affectedKeys().hasOnly(['status', 'lastNotifiedAt', 'updatedAt'])
+              ) ||
+              (
+                (existing().status == 'active' || existing().status == 'overdue') &&
+                incoming().status == 'returned' &&
+                incoming().diff(existing()).affectedKeys().hasOnly(['status', 'returnedAt', 'updatedAt']) &&
+                incoming().returnedAt == request.time
+              )
+            )
+          )
+        );
+      allow delete: if isValidId(loanId) && isAdmin();
+    }
+
+    match /notifications/{notificationId} {
+      allow get: if isSignedIn() && isValidId(notificationId) && (existing().userId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (resource.data.userId == request.auth.uid || isTokenAdmin());
+      allow create: if isVerified() &&
+        isValidId(notificationId) &&
+        isValidNotification(incoming()) &&
+        incoming().id == notificationId &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        exists(/databases/$(database)/documents/loans/$(incoming().loanId)) &&
+        (isAdmin() || incoming().userId == request.auth.uid);
+      allow update: if isVerified() &&
+        isValidId(notificationId) &&
+        isValidNotification(incoming()) &&
+        incoming().id == existing().id &&
+        incoming().userId == existing().userId &&
+        incoming().loanId == existing().loanId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        (
+          isAdmin() ||
+          (
+            existing().userId == request.auth.uid &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['isRead', 'updatedAt'])
+          )
+        );
+      allow delete: if isValidId(notificationId) && (isAdmin() || (isVerified() && existing().userId == request.auth.uid));
+    }
+  }
+}
