@@ -15,7 +15,7 @@
         "email": {
           "type": "string",
           "format": "email",
-          "description": "Verified user email address",
+          "description": "User email address",
           "minLength": 3,
           "maxLength": 180
         },
@@ -29,6 +29,30 @@
           "type": "string",
           "enum": ["admin", "member"],
           "description": "Access control role"
+        },
+        "status": {
+          "type": "string",
+          "enum": ["active", "suspended"],
+          "description": "Account status managed by administrator"
+        },
+        "phone": {
+          "type": "string",
+          "description": "Optional phone number",
+          "maxLength": 40
+        },
+        "institution": {
+          "type": "string",
+          "description": "Optional school/university/organization",
+          "maxLength": 120
+        },
+        "bio": {
+          "type": "string",
+          "description": "Optional short reader biography",
+          "maxLength": 400
+        },
+        "lastLoginAt": {
+          "type": "string",
+          "format": "date-time"
         },
         "createdAt": {
           "type": "string",
@@ -342,7 +366,7 @@
   "firestore": {
     "/users/{userId}": {
       "schema": { "$ref": "#/entities/UserProfile" },
-      "description": "User profile and role storage (owner or admin read)."
+      "description": "User profile, account status, and role storage (owner or admin read)."
     },
     "/books/{bookId}": {
       "schema": { "$ref": "#/entities/Book" },

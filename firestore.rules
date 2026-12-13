@@ -27,24 +27,45 @@ service cloud.firestore {
     }
 
     function isTokenAdmin() {
-      return isVerified() && request.auth.token.email == 'zhafirasamsir@gmail.com';
+      return (isSignedIn() && request.auth.token.admin == true) ||
+        (isVerified() && request.auth.token.email == 'zhafirasamsir@gmail.com');
     }
 
     function isAdmin() {
       return isTokenAdmin() || (
         isVerified() &&
         exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
-        get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin'
+        get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin' &&
+        (
+          !('status' in get(/databases/$(database)/documents/users/$(request.auth.uid)).data) ||
+          get(/databases/$(database)/documents/users/$(request.auth.uid)).data.status == 'active'
+        )
+      );
+    }
+
+    function isActiveUser() {
+      return isSignedIn() && (
+        !exists(/databases/$(database)/documents/users/$(request.auth.uid)) ||
+        !('status' in get(/databases/$(database)/documents/users/$(request.auth.uid)).data) ||
+        get(/databases/$(database)/documents/users/$(request.auth.uid)).data.status == 'active'
       );
     }
 
     function isValidUser(data) {
       return data.keys().hasAll(['uid', 'email', 'displayName', 'role', 'createdAt', 'updatedAt']) &&
-        data.keys().hasOnly(['uid', 'email', 'displayName', 'role', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly([
+          'uid', 'email', 'displayName', 'role', 'status',
+          'phone', 'institution', 'bio', 'lastLoginAt', 'createdAt', 'updatedAt'
+        ]) &&
         isValidId(data.uid) &&
         data.email is string && data.email.size() >= 3 && data.email.size() <= 180 &&
         data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 120 &&
         data.role is string && data.role in ['admin', 'member'] &&
+        (!('status' in data) || (data.status is string && data.status in ['active', 'suspended'])) &&
+        (!('phone' in data) || (data.phone is string && data.phone.size() <= 40)) &&
+        (!('institution' in data) || (data.institution is string && data.institution.size() <= 120)) &&
+        (!('bio' in data) || (data.bio is string && data.bio.size() <= 400)) &&
+        (!('lastLoginAt' in data) || data.lastLoginAt is timestamp) &&
         data.createdAt is timestamp &&
         data.updatedAt is timestamp;
     }
@@ -143,16 +164,18 @@ service cloud.firestore {
 
     match /users/{userId} {
       allow get: if isSignedIn() && isValidId(userId) && (request.auth.uid == userId || isAdmin());
-      allow list: if isSignedIn() && (resource.data.uid == request.auth.uid || isTokenAdmin());
-      allow create: if isVerified() &&
+      allow list: if isSignedIn() && (resource.data.uid == request.auth.uid || isAdmin());
+      allow create: if isSignedIn() &&
         isValidId(userId) &&
         isValidUser(incoming()) &&
         incoming().uid == userId &&
         incoming().uid == request.auth.uid &&
+        incoming().email == request.auth.token.email &&
         incoming().createdAt == request.time &&
         incoming().updatedAt == request.time &&
+        (!('status' in incoming()) || incoming().status == 'active') &&
         (incoming().role == 'member' || (incoming().role == 'admin' && isTokenAdmin()));
-      allow update: if isVerified() &&
+      allow update: if isSignedIn() &&
         isValidId(userId) &&
         isValidUser(incoming()) &&
         incoming().uid == existing().uid &&
@@ -163,7 +186,18 @@ service cloud.firestore {
           (
             request.auth.uid == userId &&
             incoming().role == existing().role &&
-            incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'email', 'updatedAt'])
+            incoming().email == existing().email &&
+            (
+              (!('status' in existing()) && !('status' in incoming())) ||
+              (
+                ('status' in existing()) &&
+                ('status' in incoming()) &&
+                incoming().status == existing().status
+              )
+            ) &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'displayName', 'phone', 'institution', 'bio', 'lastLoginAt', 'updatedAt'
+            ])
           )
         );
       allow delete: if false;
@@ -172,7 +206,7 @@ service cloud.firestore {
     match /books/{bookId} {
       allow get: if isValidId(bookId);
       allow list: if true;
-      allow create: if isVerified() &&
+      allow create: if isSignedIn() &&
         isValidId(bookId) &&
         isValidBook(incoming()) &&
         incoming().id == bookId &&
@@ -186,7 +220,7 @@ service cloud.firestore {
             incoming().uploadedBy == request.auth.uid
           )
         );
-      allow update: if isVerified() &&
+      allow update: if isSignedIn() &&
         isValidId(bookId) &&
         isValidBook(incoming()) &&
         incoming().id == existing().id &&
@@ -196,6 +230,7 @@ service cloud.firestore {
         (
           isAdmin() ||
           (
+            isActiveUser() &&
             incoming().diff(existing()).affectedKeys().hasOnly(['availableCopies', 'updatedAt']) &&
             (
               (incoming().availableCopies == existing().availableCopies - 1 && existing().availableCopies >= 1) ||
@@ -208,8 +243,8 @@ service cloud.firestore {
 
     match /loans/{loanId} {
       allow get: if isSignedIn() && isValidId(loanId) && (existing().userId == request.auth.uid || isAdmin());
-      allow list: if isSignedIn() && (resource.data.userId == request.auth.uid || isTokenAdmin());
-      allow create: if isVerified() &&
+      allow list: if isSignedIn() && (resource.data.userId == request.auth.uid || isAdmin());
+      allow create: if isSignedIn() &&
         isValidId(loanId) &&
         isValidLoan(incoming()) &&
         incoming().id == loanId &&
@@ -220,12 +255,13 @@ service cloud.firestore {
         (
           isAdmin() ||
           (
+            isActiveUser() &&
             incoming().userId == request.auth.uid &&
             incoming().status == 'active' &&
             incoming().dueAt > request.time
           )
         );
-      allow update: if isVerified() &&
+      allow update: if isSignedIn() &&
         isValidId(loanId) &&
         isValidLoan(incoming()) &&
         incoming().id == existing().id &&
@@ -236,6 +272,7 @@ service cloud.firestore {
         (
           isAdmin() ||
           (
+            isActiveUser() &&
             existing().userId == request.auth.uid &&
             existing().status != 'returned' &&
             (
@@ -259,16 +296,16 @@ service cloud.firestore {
 
     match /notifications/{notificationId} {
       allow get: if isSignedIn() && isValidId(notificationId) && (existing().userId == request.auth.uid || isAdmin());
-      allow list: if isSignedIn() && (resource.data.userId == request.auth.uid || isTokenAdmin());
-      allow create: if isVerified() &&
+      allow list: if isSignedIn() && (resource.data.userId == request.auth.uid || isAdmin());
+      allow create: if isSignedIn() &&
         isValidId(notificationId) &&
         isValidNotification(incoming()) &&
         incoming().id == notificationId &&
         incoming().createdAt == request.time &&
         incoming().updatedAt == request.time &&
         exists(/databases/$(database)/documents/loans/$(incoming().loanId)) &&
-        (isAdmin() || incoming().userId == request.auth.uid);
-      allow update: if isVerified() &&
+        (isAdmin() || (isActiveUser() && incoming().userId == request.auth.uid));
+      allow update: if isSignedIn() &&
         isValidId(notificationId) &&
         isValidNotification(incoming()) &&
         incoming().id == existing().id &&
@@ -283,7 +320,7 @@ service cloud.firestore {
             incoming().diff(existing()).affectedKeys().hasOnly(['isRead', 'updatedAt'])
           )
         );
-      allow delete: if isValidId(notificationId) && (isAdmin() || (isVerified() && existing().userId == request.auth.uid));
+      allow delete: if isValidId(notificationId) && (isAdmin() || (isSignedIn() && existing().userId == request.auth.uid));
     }
   }
 }

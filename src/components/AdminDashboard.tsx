@@ -1,37 +1,63 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
+  Activity,
   AlertTriangle,
   BellRing,
+  BookOpen,
   CheckCircle2,
   Clock,
+  Edit3,
   FileText,
   Lock,
   Plus,
   RotateCcw,
   Search,
+  Shield,
+  ShieldCheck,
   Trash2,
   Upload,
+  UserCheck,
+  Users,
+  UserX,
+  X,
 } from 'lucide-react';
-import { ADMIN_EMAIL, auth } from '../firebase';
+import type { User } from 'firebase/auth';
+import { auth } from '../firebase';
 import { COVER_PRESETS } from '../seedBooks';
-import type { Book, LibraryNotification, Loan, UserProfile } from '../types';
+import type {
+  AccountStatus,
+  Book,
+  LibraryNotification,
+  Loan,
+  UserProfile,
+  UserRole,
+} from '../types';
+import { isUserAdmin } from '../utils/auth';
 import {
   formatTanggalId,
   formatUkuranFile,
   hitungDetailTenggat,
+  toMillis,
 } from '../utils/formatters';
 
 interface AdminDashboardProps {
+  firebaseUser: User | null;
   profile: UserProfile | null;
+  serverVerifiedAdmin: boolean;
   books: Book[];
   loans: Loan[];
+  members: UserProfile[];
   notifications: LibraryNotification[];
   onCreateBook: (book: Omit<Book, 'createdAt' | 'updatedAt'>) => Promise<void>;
+  onUpdateBook: (book: Book, updates: Partial<Book>) => Promise<void>;
   onUpdateBookCopies: (book: Book, delta: number) => Promise<void>;
   onDeleteBook: (book: Book) => Promise<void>;
   onSimulateOverdue: (loan: Loan) => Promise<void>;
   onSendManualReminder: (loan: Loan) => Promise<void>;
   onAdminReturnLoan: (loan: Loan) => Promise<void>;
+  onUpdateMemberStatus: (member: UserProfile, status: AccountStatus) => Promise<void>;
+  onUpdateMemberRole: (member: UserProfile, role: UserRole) => Promise<void>;
+  onGoToAdminLogin: () => void;
 }
 
 const CATEGORIES = [
@@ -43,19 +69,33 @@ const CATEGORIES = [
   'Sains & Teknologi',
 ];
 
+type AdminTab = 'aktivitas' | 'upload' | 'katalog' | 'anggota' | 'keterlambatan';
+
 export function AdminDashboard({
+  firebaseUser,
   profile,
+  serverVerifiedAdmin,
   books,
   loans,
+  members,
   notifications,
   onCreateBook,
+  onUpdateBook,
   onUpdateBookCopies,
   onDeleteBook,
   onSimulateOverdue,
   onSendManualReminder,
   onAdminReturnLoan,
+  onUpdateMemberStatus,
+  onUpdateMemberRole,
+  onGoToAdminLogin,
 }: AdminDashboardProps) {
-  const [activeTab, setActiveTab] = useState<'upload' | 'katalog' | 'keterlambatan'>('upload');
+  const [activeTab, setActiveTab] = useState<AdminTab>('aktivitas');
+  const [serverCheck, setServerCheck] = useState<{
+    checked: boolean;
+    authorized: boolean;
+    adminSdkConfigured: boolean;
+  }>({ checked: false, authorized: false, adminSdkConfigured: false });
 
   // Upload PDF Form State
   const [pdfFile, setPdfFile] = useState<File | null>(null);
@@ -70,12 +110,69 @@ export function AdminDashboard({
   const [uploading, setUploading] = useState(false);
   const [uploadStatus, setUploadStatus] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
 
+  // Edit Book Modal State
+  const [editingBook, setEditingBook] = useState<Book | null>(null);
+  const [editTitle, setEditTitle] = useState('');
+  const [editAuthor, setEditAuthor] = useState('');
+  const [editCategory, setEditCategory] = useState(CATEGORIES[0]);
+  const [editIsbn, setEditIsbn] = useState('');
+  const [editYear, setEditYear] = useState(2026);
+  const [editTotalCopies, setEditTotalCopies] = useState(1);
+  const [editSynopsis, setEditSynopsis] = useState('');
+  const [editCoverUrl, setEditCoverUrl] = useState(COVER_PRESETS[0].url);
+  const [savingEdit, setSavingEdit] = useState(false);
+  const [editError, setEditError] = useState<string | null>(null);
+
+  // Delete confirmation (in-app, no window.confirm)
+  const [deleteTarget, setDeleteTarget] = useState<Book | null>(null);
+
   // Table Filters
   const [bookSearch, setBookSearch] = useState('');
   const [loanFilter, setLoanFilter] = useState<'all' | 'overdue' | 'active'>('all');
+  const [memberSearch, setMemberSearch] = useState('');
+  const [memberRoleFilter, setMemberRoleFilter] = useState<'all' | 'member' | 'admin'>('all');
+  const [memberFeedback, setMemberFeedback] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
 
-  const isAdmin = profile?.role === 'admin' && profile.email === ADMIN_EMAIL;
+  const isAdmin = isUserAdmin(firebaseUser, profile, serverVerifiedAdmin);
+
+  useEffect(() => {
+    if (!firebaseUser || !isAdmin) return;
+    let cancelled = false;
+    async function verifyServerAdmin() {
+      try {
+        const token = await firebaseUser!.getIdToken();
+        const res = await fetch('/api/admin/verify', {
+          headers: { Authorization: `Bearer ${token}` },
+        });
+        if (!res.ok) {
+          if (!cancelled) {
+            setServerCheck({ checked: true, authorized: false, adminSdkConfigured: false });
+          }
+          return;
+        }
+        const json = (await res.json()) as {
+          authorized?: boolean;
+          adminSdkConfigured?: boolean;
+        };
+        if (!cancelled) {
+          setServerCheck({
+            checked: true,
+            authorized: Boolean(json.authorized),
+            adminSdkConfigured: Boolean(json.adminSdkConfigured),
+          });
+        }
+      } catch {
+        if (!cancelled) {
+          setServerCheck({ checked: true, authorized: false, adminSdkConfigured: false });
+        }
+      }
+    }
+    verifyServerAdmin();
+    return () => {
+      cancelled = true;
+    };
+  }, [firebaseUser, isAdmin]);
 
   const filteredBooks = useMemo(() => {
     const q = bookSearch.trim().toLowerCase();
@@ -87,6 +184,19 @@ export function AdminDashboard({
         b.category.toLowerCase().includes(q)
     );
   }, [books, bookSearch]);
+
+  const filteredMembers = useMemo(() => {
+    const q = memberSearch.trim().toLowerCase();
+    return members.filter((m) => {
+      if (memberRoleFilter !== 'all' && m.role !== memberRoleFilter) return false;
+      if (!q) return true;
+      return (
+        m.displayName.toLowerCase().includes(q) ||
+        m.email.toLowerCase().includes(q) ||
+        (m.institution || '').toLowerCase().includes(q)
+      );
+    });
+  }, [members, memberSearch, memberRoleFilter]);
 
   const monitoredLoans = useMemo(() => {
     return loans.filter((l) => {
@@ -101,7 +211,9 @@ export function AdminDashboard({
   const overdueCount = useMemo(
     () =>
       loans.filter(
-        (l) => l.status !== 'returned' && (l.status === 'overdue' || hitungDetailTenggat(l.dueAt).isOverdue)
+        (l) =>
+          l.status !== 'returned' &&
+          (l.status === 'overdue' || hitungDetailTenggat(l.dueAt).isOverdue)
       ).length,
     [loans]
   );
@@ -111,17 +223,161 @@ export function AdminDashboard({
     [loans]
   );
 
+  const returnedLoanCount = useMemo(
+    () => loans.filter((l) => l.status === 'returned').length,
+    [loans]
+  );
+
+  const totalCatalogCopies = useMemo(
+    () => books.reduce((sum, b) => sum + b.totalCopies, 0),
+    [books]
+  );
+
+  const availableCopies = useMemo(
+    () => books.reduce((sum, b) => sum + b.availableCopies, 0),
+    [books]
+  );
+
+  const activeMemberCount = useMemo(
+    () => members.filter((m) => m.status !== 'suspended').length,
+    [members]
+  );
+
+  const suspendedMemberCount = useMemo(
+    () => members.filter((m) => m.status === 'suspended').length,
+    [members]
+  );
+
+  const loanCountByUser = useMemo(() => {
+    const map = new Map<string, { active: number; total: number }>();
+    loans.forEach((l) => {
+      const prev = map.get(l.userId) || { active: 0, total: 0 };
+      map.set(l.userId, {
+        active: prev.active + (l.status !== 'returned' ? 1 : 0),
+        total: prev.total + 1,
+      });
+    });
+    return map;
+  }, [loans]);
+
+  const activityFeed = useMemo(() => {
+    const items: { id: string; timeMs: number; kind: string; text: string; meta: string }[] = [];
+
+    loans.forEach((l) => {
+      items.push({
+        id: `loan_${l.id}`,
+        timeMs: toMillis(l.borrowedAt),
+        kind: l.status === 'returned' ? 'Pengembalian' : l.status === 'overdue' ? 'Terlambat' : 'Peminjaman',
+        text: `${l.userName} meminjam "${l.bookTitle}"`,
+        meta: l.userEmail,
+      });
+      if (l.returnedAt) {
+        items.push({
+          id: `ret_${l.id}`,
+          timeMs: toMillis(l.returnedAt),
+          kind: 'Pengembalian',
+          text: `${l.userName} mengembalikan "${l.bookTitle}"`,
+          meta: l.userEmail,
+        });
+      }
+    });
+
+    notifications.forEach((n) => {
+      items.push({
+        id: `notif_${n.id}`,
+        timeMs: toMillis(n.createdAt),
+        kind: 'Notifikasi',
+        text: n.title,
+        meta: n.userEmail,
+      });
+    });
+
+    members.forEach((m) => {
+      items.push({
+        id: `member_${m.uid}`,
+        timeMs: toMillis(m.createdAt),
+        kind: 'Anggota Baru',
+        text: `${m.displayName} bergabung sebagai ${m.role === 'admin' ? 'Admin' : 'Anggota'}`,
+        meta: m.email,
+      });
+    });
+
+    return items
+      .filter((item) => item.timeMs > 0)
+      .sort((a, b) => b.timeMs - a.timeMs)
+      .slice(0, 15);
+  }, [loans, notifications, members]);
+
   if (!isAdmin) {
     return (
-      <section className="max-w-2xl mx-auto bg-white border border-stone-200 rounded-xl p-10 text-center space-y-4">
+      <section className="max-w-2xl mx-auto bg-white border border-stone-200 rounded-xl p-10 text-center space-y-5">
         <Lock className="w-8 h-8 text-stone-500 mx-auto" />
-        <h2 className="text-2xl font-semibold text-stone-900">Akses Khusus Administrator</h2>
-        <p className="text-sm text-stone-600 leading-relaxed">
-          Dasbor unggah PDF dan pemantauan keterlambatan hanya tersedia untuk akun administrator terverifikasi ({ADMIN_EMAIL}). Anda saat ini dapat meminjam dan membaca buku sebagai anggota perpustakaan.
-        </p>
+        <div className="space-y-2">
+          <h2 className="text-2xl font-semibold text-stone-900">Akses Khusus Administrator</h2>
+          <p className="text-sm text-stone-600 leading-relaxed">
+            Halaman manajemen koleksi, unggah PDF, akun anggota, dan statistik aktivitas hanya dapat diakses oleh administrator yang telah terverifikasi.
+          </p>
+        </div>
+        {!firebaseUser && (
+          <button
+            type="button"
+            onClick={onGoToAdminLogin}
+            className="inline-flex items-center gap-2 px-5 py-2.5 text-sm font-medium text-white bg-stone-900 rounded-lg hover:bg-stone-800 transition-colors"
+          >
+            <ShieldCheck className="w-4 h-4" />
+            Masuk Portal Admin
+          </button>
+        )}
       </section>
     );
   }
+
+  const openEditBook = (book: Book) => {
+    setEditingBook(book);
+    setEditTitle(book.title);
+    setEditAuthor(book.author);
+    setEditCategory(book.category);
+    setEditIsbn(book.isbn);
+    setEditYear(book.year);
+    setEditTotalCopies(book.totalCopies);
+    setEditSynopsis(book.synopsis);
+    setEditCoverUrl(book.coverUrl);
+    setEditError(null);
+  };
+
+  const handleSaveEditBook = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editingBook) return;
+    if (!editTitle.trim() || !editAuthor.trim() || !editSynopsis.trim()) {
+      setEditError('Judul, penulis, dan sinopsis wajib diisi.');
+      return;
+    }
+
+    const borrowedOut = Math.max(0, editingBook.totalCopies - editingBook.availableCopies);
+    const nextTotal = Math.max(1, Number(editTotalCopies) || 1);
+    const nextAvailable = Math.max(0, Math.min(nextTotal, nextTotal - borrowedOut));
+
+    setSavingEdit(true);
+    setEditError(null);
+    try {
+      await onUpdateBook(editingBook, {
+        title: editTitle.trim().slice(0, 200),
+        author: editAuthor.trim().slice(0, 120),
+        category: editCategory,
+        isbn: editIsbn.trim().slice(0, 40) || editingBook.isbn,
+        year: Math.min(2100, Math.max(1400, Number(editYear) || editingBook.year)),
+        totalCopies: nextTotal,
+        availableCopies: nextAvailable,
+        synopsis: editSynopsis.trim().slice(0, 1500),
+        coverUrl: editCoverUrl,
+      });
+      setEditingBook(null);
+    } catch (err) {
+      setEditError(err instanceof Error ? err.message : 'Gagal memperbarui data buku.');
+    } finally {
+      setSavingEdit(false);
+    }
+  };
 
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const selected = e.target.files?.[0] || null;
@@ -203,7 +459,7 @@ export function AdminDashboard({
         totalCopies: Math.max(1, Number(totalCopies) || 1),
         availableCopies: Math.max(1, Number(totalCopies) || 1),
         isSeeded: false,
-        uploadedBy: profile.uid,
+        uploadedBy: profile?.uid || firebaseUser!.uid,
       });
 
       setPdfFile(null);
@@ -229,7 +485,7 @@ export function AdminDashboard({
     <section className="space-y-8">
       {/* Admin Summary Header */}
       <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-6 border-b border-stone-200 pb-6">
-        <div className="space-y-1">
+        <div className="space-y-1.5">
           <p className="text-xs font-mono uppercase tracking-wider text-stone-500">
             Konsol Kurator &amp; Sirkulasi
           </p>
@@ -237,25 +493,43 @@ export function AdminDashboard({
             Dashboard Admin Perpustakaan
           </h2>
           <p className="text-sm text-stone-600">
-            Unggah berkas PDF koleksi baru, kelola salinan, dan pantau notifikasi pengembalian yang terlambat.
+            Kelola koleksi digital PDF, akun anggota, pemantauan keterlambatan, dan aktivitas perpustakaan.
           </p>
+          {serverCheck.checked && (
+            <p className="text-xs text-stone-500 flex items-center gap-1.5 pt-1">
+              <ShieldCheck
+                className={`w-3.5 h-3.5 ${
+                  serverCheck.authorized ? 'text-emerald-700' : 'text-amber-700'
+                }`}
+              />
+              {serverCheck.authorized
+                ? 'Sesi admin terverifikasi di server'
+                : 'Verifikasi server menggunakan aturan keamanan Firestore'}
+            </p>
+          )}
         </div>
 
         {/* Tabular Summary Strip */}
-        <div className="grid grid-cols-3 gap-6 bg-white border border-stone-200 rounded-xl px-5 py-3.5 shrink-0">
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-5 bg-white border border-stone-200 rounded-xl px-5 py-3.5 shrink-0">
           <div>
-            <p className="text-xs text-stone-500">Koleksi PDF</p>
+            <p className="text-xs text-stone-500">Koleksi</p>
             <p className="text-xl font-semibold font-mono tabular-nums text-stone-900">
               {books.length}
             </p>
           </div>
-          <div className="border-l border-stone-200 pl-5">
-            <p className="text-xs text-stone-500">Pinjaman Aktif</p>
+          <div className="sm:border-l border-stone-200 sm:pl-4">
+            <p className="text-xs text-stone-500">Anggota</p>
+            <p className="text-xl font-semibold font-mono tabular-nums text-stone-900">
+              {members.length}
+            </p>
+          </div>
+          <div className="sm:border-l border-stone-200 sm:pl-4">
+            <p className="text-xs text-stone-500">Dipinjam</p>
             <p className="text-xl font-semibold font-mono tabular-nums text-stone-900">
               {activeLoanCount}
             </p>
           </div>
-          <div className="border-l border-stone-200 pl-5">
+          <div className="sm:border-l border-stone-200 sm:pl-4">
             <p className="text-xs text-stone-500">Terlambat</p>
             <p
               className={`text-xl font-semibold font-mono tabular-nums ${
@@ -269,41 +543,111 @@ export function AdminDashboard({
       </div>
 
       {/* Sub-navigation Tabs */}
-      <div className="inline-flex items-center gap-1 p-1 bg-stone-100 border border-stone-200 rounded-lg">
-        <button
-          type="button"
-          onClick={() => setActiveTab('upload')}
-          className={`px-4 py-2 text-xs font-medium rounded-md transition-colors whitespace-nowrap ${
-            activeTab === 'upload'
-              ? 'bg-white text-stone-900 shadow-xs'
-              : 'text-stone-600 hover:text-stone-900'
-          }`}
-        >
-          Unggah Buku PDF
-        </button>
-        <button
-          type="button"
-          onClick={() => setActiveTab('katalog')}
-          className={`px-4 py-2 text-xs font-medium rounded-md transition-colors whitespace-nowrap ${
-            activeTab === 'katalog'
-              ? 'bg-white text-stone-900 shadow-xs'
-              : 'text-stone-600 hover:text-stone-900'
-          }`}
-        >
-          Manajemen Katalog ({books.length})
-        </button>
-        <button
-          type="button"
-          onClick={() => setActiveTab('keterlambatan')}
-          className={`px-4 py-2 text-xs font-medium rounded-md transition-colors whitespace-nowrap ${
-            activeTab === 'keterlambatan'
-              ? 'bg-white text-stone-900 shadow-xs'
-              : 'text-stone-600 hover:text-stone-900'
-          }`}
-        >
-          Pemantauan Terlambat ({overdueCount})
-        </button>
+      <div className="flex flex-wrap items-center gap-1 p-1 bg-stone-100 border border-stone-200 rounded-lg w-fit">
+        {(
+          [
+            { id: 'aktivitas', label: 'Ringkasan & Aktivitas' },
+            { id: 'upload', label: 'Unggah PDF' },
+            { id: 'katalog', label: `Katalog (${books.length})` },
+            { id: 'anggota', label: `Anggota (${members.length})` },
+            { id: 'keterlambatan', label: `Keterlambatan (${overdueCount})` },
+          ] as const
+        ).map((tab) => (
+          <button
+            key={tab.id}
+            type="button"
+            onClick={() => setActiveTab(tab.id)}
+            className={`px-3.5 py-2 text-xs font-medium rounded-md transition-colors whitespace-nowrap ${
+              activeTab === tab.id
+                ? 'bg-white text-stone-900 shadow-xs'
+                : 'text-stone-600 hover:text-stone-900'
+            }`}
+          >
+            {tab.label}
+          </button>
+        ))}
       </div>
+
+      {/* TAB 0: RINGKASAN & AKTIVITAS */}
+      {activeTab === 'aktivitas' && (
+        <div className="space-y-6">
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+            <div className="bg-white border border-stone-200 rounded-xl p-5 space-y-1">
+              <p className="text-xs text-stone-500">Total Salinan Digital</p>
+              <p className="text-2xl font-semibold font-mono tabular-nums text-stone-900">
+                {availableCopies} / {totalCatalogCopies}
+              </p>
+              <p className="text-[11px] text-stone-500">Tersedia untuk dipinjam</p>
+            </div>
+            <div className="bg-white border border-stone-200 rounded-xl p-5 space-y-1">
+              <p className="text-xs text-stone-500">Anggota Aktif</p>
+              <p className="text-2xl font-semibold font-mono tabular-nums text-stone-900">
+                {activeMemberCount}
+              </p>
+              <p className="text-[11px] text-stone-500">
+                {suspendedMemberCount} ditangguhkan
+              </p>
+            </div>
+            <div className="bg-white border border-stone-200 rounded-xl p-5 space-y-1">
+              <p className="text-xs text-stone-500">Total Pengembalian</p>
+              <p className="text-2xl font-semibold font-mono tabular-nums text-stone-900">
+                {returnedLoanCount}
+              </p>
+              <p className="text-[11px] text-stone-500">Sirkulasi selesai</p>
+            </div>
+            <div className="bg-white border border-stone-200 rounded-xl p-5 space-y-1">
+              <p className="text-xs text-stone-500">Notifikasi Terkirim</p>
+              <p className="text-2xl font-semibold font-mono tabular-nums text-stone-900">
+                {notifications.length}
+              </p>
+              <p className="text-[11px] text-stone-500">Otomatis &amp; pengingat admin</p>
+            </div>
+          </div>
+
+          <div className="bg-white border border-stone-200 rounded-xl overflow-hidden">
+            <div className="px-6 py-4 border-b border-stone-200 flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <Activity className="w-4 h-4 text-[#9A3412]" />
+                <h3 className="text-base font-semibold text-stone-900">
+                  Aktivitas Perpustakaan Terbaru
+                </h3>
+              </div>
+              <span className="text-xs font-mono tabular-nums text-stone-500">
+                {activityFeed.length} peristiwa
+              </span>
+            </div>
+
+            {activityFeed.length === 0 ? (
+              <div className="p-10 text-center space-y-1.5">
+                <BookOpen className="w-6 h-6 text-stone-400 mx-auto" />
+                <p className="text-sm font-medium text-stone-900">Belum ada aktivitas tercatat</p>
+                <p className="text-xs text-stone-500">
+                  Aktivitas peminjaman, pengembalian, registrasi anggota, dan notifikasi akan tampil di sini.
+                </p>
+              </div>
+            ) : (
+              <ul className="divide-y divide-stone-200">
+                {activityFeed.map((item) => (
+                  <li
+                    key={item.id}
+                    className="px-6 py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-sm hover:bg-stone-50/70 transition-colors"
+                  >
+                    <div className="min-w-0">
+                      <p className="text-stone-900 font-medium truncate">{item.text}</p>
+                      <p className="text-xs text-stone-500">
+                        {item.kind} · {item.meta}
+                      </p>
+                    </div>
+                    <span className="text-xs font-mono tabular-nums text-stone-500 whitespace-nowrap shrink-0">
+                      {formatTanggalId(item.timeMs, true)}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+        </div>
+      )}
 
       {/* TAB 1: UPLOAD PDF */}
       {activeTab === 'upload' && (
@@ -312,7 +656,6 @@ export function AdminDashboard({
           className="bg-white border border-stone-200 rounded-xl p-6 lg:p-8 space-y-6"
         >
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
-            {/* Left Column: PDF Dropzone + Cover Picker */}
             <div className="lg:col-span-5 space-y-6">
               <div className="space-y-2">
                 <label className="block text-sm font-semibold text-stone-900">
@@ -381,7 +724,6 @@ export function AdminDashboard({
               </div>
             </div>
 
-            {/* Right Column: Bibliographic Metadata */}
             <div className="lg:col-span-7 space-y-4">
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div className="sm:col-span-2 space-y-1.5">
@@ -579,8 +921,17 @@ export function AdminDashboard({
                     <td className="py-3 px-4 text-right font-mono tabular-nums text-stone-900">
                       {book.availableCopies} / {book.totalCopies}
                     </td>
-                    <td className="py-3 px-4 text-right">
+                    <td className="py-3 px-4 text-right whitespace-nowrap">
                       <div className="inline-flex items-center gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => openEditBook(book)}
+                          aria-label={`Edit ${book.title}`}
+                          title="Edit metadata buku"
+                          className="p-1.5 text-stone-700 hover:bg-stone-100 rounded transition-colors"
+                        >
+                          <Edit3 className="w-4 h-4" />
+                        </button>
                         <button
                           type="button"
                           onClick={() => onUpdateBookCopies(book, 1)}
@@ -598,16 +949,15 @@ export function AdminDashboard({
                         >
                           -1
                         </button>
-                        {!book.isSeeded && (
-                          <button
-                            type="button"
-                            onClick={() => onDeleteBook(book)}
-                            aria-label={`Hapus ${book.title}`}
-                            className="p-1.5 text-red-700 hover:bg-red-50 rounded transition-colors"
-                          >
-                            <Trash2 className="w-4 h-4" />
-                          </button>
-                        )}
+                        <button
+                          type="button"
+                          onClick={() => setDeleteTarget(book)}
+                          aria-label={`Hapus ${book.title}`}
+                          title="Hapus buku dari katalog"
+                          className="p-1.5 text-red-700 hover:bg-red-50 rounded transition-colors"
+                        >
+                          <Trash2 className="w-4 h-4" />
+                        </button>
                       </div>
                     </td>
                   </tr>
@@ -618,7 +968,226 @@ export function AdminDashboard({
         </div>
       )}
 
-      {/* TAB 3: OVERDUE MONITOR */}
+      {/* TAB 3: KELOLA ANGGOTA */}
+      {activeTab === 'anggota' && (
+        <div className="space-y-4">
+          {memberFeedback && (
+            <div
+              className={`flex items-center justify-between gap-2 text-sm px-4 py-3 rounded-lg border ${
+                memberFeedback.type === 'ok'
+                  ? 'bg-emerald-50 border-emerald-200 text-emerald-900'
+                  : 'bg-red-50 border-red-200 text-red-900'
+              }`}
+            >
+              <span>{memberFeedback.text}</span>
+              <button
+                type="button"
+                onClick={() => setMemberFeedback(null)}
+                className="p-1 rounded hover:bg-black/5"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+          )}
+
+          <div className="bg-white border border-stone-200 rounded-xl overflow-hidden">
+            <div className="p-4 border-b border-stone-200 flex flex-col md:flex-row md:items-center justify-between gap-3">
+              <div className="relative max-w-sm w-full">
+                <Search className="w-4 h-4 text-stone-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                <input
+                  type="search"
+                  value={memberSearch}
+                  onChange={(e) => setMemberSearch(e.target.value)}
+                  placeholder="Cari nama, email, atau instansi..."
+                  className="w-full pl-9 pr-3 py-2 text-sm border border-stone-200 rounded-lg focus:outline-none focus:border-[#9A3412]"
+                />
+              </div>
+
+              <div className="inline-flex items-center gap-1 p-1 bg-stone-100 rounded-lg w-fit">
+                {(
+                  [
+                    { id: 'all', label: 'Semua' },
+                    { id: 'member', label: 'Anggota' },
+                    { id: 'admin', label: 'Admin' },
+                  ] as const
+                ).map((opt) => (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    onClick={() => setMemberRoleFilter(opt.id)}
+                    className={`px-3 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap ${
+                      memberRoleFilter === opt.id
+                        ? 'bg-white text-stone-900 shadow-xs'
+                        : 'text-stone-600 hover:text-stone-900'
+                    }`}
+                  >
+                    {opt.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {filteredMembers.length === 0 ? (
+              <div className="p-12 text-center space-y-1.5">
+                <Users className="w-7 h-7 text-stone-400 mx-auto" />
+                <p className="text-sm font-medium text-stone-900">Tidak ada akun yang cocok</p>
+                <p className="text-xs text-stone-500">
+                  Pengguna yang mendaftar akan otomatis muncul di daftar ini dengan peran Anggota.
+                </p>
+              </div>
+            ) : (
+              <div className="overflow-x-auto">
+                <table className="w-full text-left border-collapse">
+                  <thead>
+                    <tr className="border-b border-stone-200 bg-stone-50 text-xs font-medium text-stone-600">
+                      <th className="py-3 px-4">Nama &amp; Email</th>
+                      <th className="py-3 px-4">Instansi</th>
+                      <th className="py-3 px-4">Peran</th>
+                      <th className="py-3 px-4">Status</th>
+                      <th className="py-3 px-4 text-right">Pinjaman</th>
+                      <th className="py-3 px-4">Terdaftar</th>
+                      <th className="py-3 px-4 text-right">Aksi Admin</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-stone-200 text-sm">
+                    {filteredMembers.map((member) => {
+                      const isSelf = member.uid === firebaseUser?.uid;
+                      const isSuspended = member.status === 'suspended';
+                      const stats = loanCountByUser.get(member.uid) || { active: 0, total: 0 };
+
+                      return (
+                        <tr key={member.uid} className="hover:bg-stone-50/80 transition-colors">
+                          <td className="py-3 px-4">
+                            <p className="font-medium text-stone-900">
+                              {member.displayName}
+                              {isSelf && (
+                                <span className="ml-2 text-xs font-normal text-stone-500">(Anda)</span>
+                              )}
+                            </p>
+                            <p className="text-xs text-stone-500">{member.email}</p>
+                          </td>
+                          <td className="py-3 px-4 text-xs text-stone-600">
+                            {member.institution || '—'}
+                          </td>
+                          <td className="py-3 px-4 text-xs font-medium text-stone-800 whitespace-nowrap">
+                            {member.role === 'admin' ? 'Admin' : 'Anggota'}
+                          </td>
+                          <td className="py-3 px-4 whitespace-nowrap text-xs">
+                            {isSuspended ? (
+                              <span className="font-semibold text-red-700">Ditangguhkan</span>
+                            ) : (
+                              <span className="font-medium text-emerald-800">Aktif</span>
+                            )}
+                          </td>
+                          <td className="py-3 px-4 text-right font-mono tabular-nums text-xs text-stone-700">
+                            {stats.active} aktif / {stats.total}
+                          </td>
+                          <td className="py-3 px-4 font-mono tabular-nums text-xs text-stone-500 whitespace-nowrap">
+                            {formatTanggalId(member.createdAt)}
+                          </td>
+                          <td className="py-3 px-4 text-right whitespace-nowrap">
+                            {isSelf ? (
+                              <span className="text-xs text-stone-400">Akun aktif</span>
+                            ) : (
+                              <div className="inline-flex items-center gap-2">
+                                <button
+                                  type="button"
+                                  disabled={busyId === member.uid}
+                                  onClick={async () => {
+                                    setBusyId(member.uid);
+                                    setMemberFeedback(null);
+                                    try {
+                                      const nextRole: UserRole =
+                                        member.role === 'admin' ? 'member' : 'admin';
+                                      await onUpdateMemberRole(member, nextRole);
+                                      setMemberFeedback({
+                                        type: 'ok',
+                                        text: `Peran ${member.displayName} diperbarui menjadi ${
+                                          nextRole === 'admin' ? 'Admin' : 'Anggota'
+                                        }.`,
+                                      });
+                                    } catch (err) {
+                                      setMemberFeedback({
+                                        type: 'err',
+                                        text:
+                                          err instanceof Error
+                                            ? err.message
+                                            : 'Gagal mengubah peran pengguna.',
+                                      });
+                                    } finally {
+                                      setBusyId(null);
+                                    }
+                                  }}
+                                  className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-medium text-stone-800 border border-stone-300 bg-white hover:bg-stone-50 rounded-md transition-colors"
+                                >
+                                  <Shield className="w-3 h-3" />
+                                  {member.role === 'admin' ? 'Turunkan ke Anggota' : 'Jadikan Admin'}
+                                </button>
+                                <button
+                                  type="button"
+                                  disabled={busyId === member.uid}
+                                  onClick={async () => {
+                                    setBusyId(member.uid);
+                                    setMemberFeedback(null);
+                                    try {
+                                      const nextStatus: AccountStatus = isSuspended
+                                        ? 'active'
+                                        : 'suspended';
+                                      await onUpdateMemberStatus(member, nextStatus);
+                                      setMemberFeedback({
+                                        type: 'ok',
+                                        text: `Akun ${member.displayName} kini berstatus ${
+                                          nextStatus === 'active' ? 'Aktif' : 'Ditangguhkan'
+                                        }.`,
+                                      });
+                                    } catch (err) {
+                                      setMemberFeedback({
+                                        type: 'err',
+                                        text:
+                                          err instanceof Error
+                                            ? err.message
+                                            : 'Gagal mengubah status akun.',
+                                      });
+                                    } finally {
+                                      setBusyId(null);
+                                    }
+                                  }}
+                                  className={`inline-flex items-center gap-1 px-2.5 py-1 text-xs font-medium rounded-md border transition-colors ${
+                                    isSuspended
+                                      ? 'text-emerald-800 border-emerald-300 bg-emerald-50 hover:bg-emerald-100'
+                                      : 'text-red-800 border-red-300 bg-red-50 hover:bg-red-100'
+                                  }`}
+                                >
+                                  {isSuspended ? (
+                                    <>
+                                      <UserCheck className="w-3 h-3" />
+                                      Aktifkan
+                                    </>
+                                  ) : (
+                                    <>
+                                      <UserX className="w-3 h-3" />
+                                      Tangguhkan
+                                    </>
+                                  )}
+                                </button>
+                              </div>
+                            )}
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </div>
+          <p className="text-xs text-stone-500 leading-relaxed">
+            Catatan keamanan: Pengguna yang dipromosikan menjadi Admin melalui panel ini perlu memverifikasi alamat email mereka agar aturan keamanan Firestore mengaktifkan hak administratif secara penuh.
+          </p>
+        </div>
+      )}
+
+      {/* TAB 4: OVERDUE MONITOR */}
       {activeTab === 'keterlambatan' && (
         <div className="bg-white border border-stone-200 rounded-xl overflow-hidden">
           <div className="p-4 border-b border-stone-200 flex flex-wrap items-center justify-between gap-3">
@@ -776,6 +1345,226 @@ export function AdminDashboard({
               </table>
             </div>
           )}
+        </div>
+      )}
+
+      {/* Edit Book Modal */}
+      {editingBook && (
+        <div
+          className="fixed inset-0 z-50 bg-stone-950/50 backdrop-blur-[2px] flex items-center justify-center p-4"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="edit-book-title"
+        >
+          <div className="bg-[#FBF9F5] border border-stone-200 rounded-xl max-w-2xl w-full overflow-hidden shadow-xl max-h-[90vh] flex flex-col">
+            <div className="px-6 py-4 bg-white border-b border-stone-200 flex items-center justify-between shrink-0">
+              <h3 id="edit-book-title" className="text-lg font-semibold text-stone-900">
+                Edit Data Koleksi
+              </h3>
+              <button
+                type="button"
+                onClick={() => setEditingBook(null)}
+                aria-label="Tutup dialog"
+                className="p-2 text-stone-500 hover:text-stone-900 hover:bg-stone-100 rounded-lg"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <form onSubmit={handleSaveEditBook} className="p-6 overflow-y-auto space-y-4">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div className="sm:col-span-2 space-y-1.5">
+                  <label htmlFor="edit-title" className="block text-xs font-medium text-stone-700">
+                    Judul Buku
+                  </label>
+                  <input
+                    id="edit-title"
+                    type="text"
+                    required
+                    maxLength={200}
+                    value={editTitle}
+                    onChange={(e) => setEditTitle(e.target.value)}
+                    className="w-full px-3.5 py-2 text-sm bg-white border border-stone-300 rounded-lg focus:outline-none focus:border-[#9A3412]"
+                  />
+                </div>
+                <div className="space-y-1.5">
+                  <label htmlFor="edit-author" className="block text-xs font-medium text-stone-700">
+                    Penulis
+                  </label>
+                  <input
+                    id="edit-author"
+                    type="text"
+                    required
+                    maxLength={120}
+                    value={editAuthor}
+                    onChange={(e) => setEditAuthor(e.target.value)}
+                    className="w-full px-3.5 py-2 text-sm bg-white border border-stone-300 rounded-lg focus:outline-none focus:border-[#9A3412]"
+                  />
+                </div>
+                <div className="space-y-1.5">
+                  <label htmlFor="edit-category" className="block text-xs font-medium text-stone-700">
+                    Kategori
+                  </label>
+                  <select
+                    id="edit-category"
+                    value={editCategory}
+                    onChange={(e) => setEditCategory(e.target.value)}
+                    className="w-full px-3.5 py-2 text-sm bg-white border border-stone-300 rounded-lg focus:outline-none focus:border-[#9A3412]"
+                  >
+                    {CATEGORIES.map((c) => (
+                      <option key={c} value={c}>
+                        {c}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div className="space-y-1.5">
+                  <label htmlFor="edit-isbn" className="block text-xs font-medium text-stone-700">
+                    ISBN
+                  </label>
+                  <input
+                    id="edit-isbn"
+                    type="text"
+                    maxLength={40}
+                    value={editIsbn}
+                    onChange={(e) => setEditIsbn(e.target.value)}
+                    className="w-full px-3.5 py-2 text-sm font-mono bg-white border border-stone-300 rounded-lg focus:outline-none focus:border-[#9A3412]"
+                  />
+                </div>
+                <div className="grid grid-cols-2 gap-3">
+                  <div className="space-y-1.5">
+                    <label htmlFor="edit-year" className="block text-xs font-medium text-stone-700">
+                      Tahun
+                    </label>
+                    <input
+                      id="edit-year"
+                      type="number"
+                      min={1400}
+                      max={2100}
+                      value={editYear}
+                      onChange={(e) => setEditYear(Number(e.target.value))}
+                      className="w-full px-3 py-2 text-sm font-mono tabular-nums bg-white border border-stone-300 rounded-lg focus:outline-none focus:border-[#9A3412]"
+                    />
+                  </div>
+                  <div className="space-y-1.5">
+                    <label htmlFor="edit-copies" className="block text-xs font-medium text-stone-700">
+                      Total Salinan
+                    </label>
+                    <input
+                      id="edit-copies"
+                      type="number"
+                      min={1}
+                      max={500}
+                      value={editTotalCopies}
+                      onChange={(e) => setEditTotalCopies(Number(e.target.value))}
+                      className="w-full px-3 py-2 text-sm font-mono tabular-nums bg-white border border-stone-300 rounded-lg focus:outline-none focus:border-[#9A3412]"
+                    />
+                  </div>
+                </div>
+                <div className="sm:col-span-2 space-y-2">
+                  <label className="block text-xs font-medium text-stone-700">Sampul</label>
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                    {COVER_PRESETS.map((preset) => (
+                      <button
+                        key={preset.url}
+                        type="button"
+                        onClick={() => setEditCoverUrl(preset.url)}
+                        className={`p-1.5 rounded-lg border text-left transition-colors ${
+                          editCoverUrl === preset.url
+                            ? 'border-[#9A3412] bg-[#FAF5EF] ring-1 ring-[#9A3412]'
+                            : 'border-stone-200 hover:border-stone-300'
+                        }`}
+                      >
+                        <img
+                          src={preset.url}
+                          alt={preset.label}
+                          className="w-full aspect-[3/4] object-cover rounded"
+                        />
+                      </button>
+                    ))}
+                  </div>
+                </div>
+                <div className="sm:col-span-2 space-y-1.5">
+                  <label htmlFor="edit-synopsis" className="block text-xs font-medium text-stone-700">
+                    Sinopsis
+                  </label>
+                  <textarea
+                    id="edit-synopsis"
+                    required
+                    rows={4}
+                    maxLength={1500}
+                    value={editSynopsis}
+                    onChange={(e) => setEditSynopsis(e.target.value)}
+                    className="w-full px-3.5 py-2 text-sm bg-white border border-stone-300 rounded-lg focus:outline-none focus:border-[#9A3412]"
+                  />
+                </div>
+              </div>
+
+              {editError && (
+                <p className="text-xs text-red-700 bg-red-50 border border-red-200 rounded-lg px-3.5 py-2.5">
+                  {editError}
+                </p>
+              )}
+
+              <div className="flex justify-end gap-2.5 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setEditingBook(null)}
+                  className="px-4 py-2 text-sm font-medium text-stone-700 bg-white border border-stone-300 rounded-lg hover:bg-stone-50"
+                >
+                  Batal
+                </button>
+                <button
+                  type="submit"
+                  disabled={savingEdit}
+                  className="px-5 py-2 text-sm font-medium text-white bg-[#9A3412] rounded-lg hover:bg-[#7C2D12] disabled:opacity-50"
+                >
+                  {savingEdit ? 'Menyimpan...' : 'Simpan Perubahan'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* Delete Confirmation Modal */}
+      {deleteTarget && (
+        <div
+          className="fixed inset-0 z-50 bg-stone-950/50 backdrop-blur-[2px] flex items-center justify-center p-4"
+          role="dialog"
+          aria-modal="true"
+        >
+          <div className="bg-white border border-stone-200 rounded-xl max-w-md w-full p-6 space-y-4 shadow-xl">
+            <div className="flex items-start gap-3">
+              <AlertTriangle className="w-5 h-5 text-red-700 shrink-0 mt-0.5" />
+              <div className="space-y-1">
+                <h3 className="text-base font-semibold text-stone-900">Hapus Koleksi?</h3>
+                <p className="text-sm text-stone-600">
+                  Buku <strong>{deleteTarget.title}</strong> akan dihapus dari katalog perpustakaan.
+                </p>
+              </div>
+            </div>
+            <div className="flex justify-end gap-2.5">
+              <button
+                type="button"
+                onClick={() => setDeleteTarget(null)}
+                className="px-4 py-2 text-sm font-medium text-stone-700 bg-white border border-stone-300 rounded-lg hover:bg-stone-50"
+              >
+                Batal
+              </button>
+              <button
+                type="button"
+                onClick={async () => {
+                  const target = deleteTarget;
+                  setDeleteTarget(null);
+                  await onDeleteBook(target);
+                }}
+                className="px-4 py-2 text-sm font-medium text-white bg-red-700 rounded-lg hover:bg-red-800"
+              >
+                Ya, Hapus
+              </button>
+            </div>
+          </div>
         </div>
       )}
     </section>

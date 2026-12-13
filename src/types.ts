@@ -1,12 +1,18 @@
 import type { Timestamp } from 'firebase/firestore';
 
 export type UserRole = 'admin' | 'member';
+export type AccountStatus = 'active' | 'suspended';
 
 export interface UserProfile {
   uid: string;
   email: string;
   displayName: string;
   role: UserRole;
+  status?: AccountStatus;
+  phone?: string;
+  institution?: string;
+  bio?: string;
+  lastLoginAt?: Timestamp;
   createdAt: Timestamp;
   updatedAt: Timestamp;
 }
@@ -98,4 +104,13 @@ export interface FirestoreErrorInfo {
   };
 }
 
-export type NavSection = 'katalog' | 'pinjaman' | 'notifikasi' | 'admin';
+export type NavSection =
+  | 'katalog'
+  | 'dashboard'
+  | 'pinjaman'
+  | 'notifikasi'
+  | 'profil'
+  | 'admin'
+  | 'login'
+  | 'register'
+  | 'admin-login';

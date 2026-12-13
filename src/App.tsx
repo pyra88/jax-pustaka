@@ -1,8 +1,16 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
+  createUserWithEmailAndPassword,
+  EmailAuthProvider,
   onAuthStateChanged,
+  reauthenticateWithCredential,
+  sendEmailVerification,
+  sendPasswordResetEmail,
+  signInWithEmailAndPassword,
   signInWithPopup,
   signOut,
+  updatePassword,
+  updateProfile,
   type User,
 } from 'firebase/auth';
 import {
@@ -33,10 +41,13 @@ import {
   X,
 } from 'lucide-react';
 import { AdminDashboard } from './components/AdminDashboard';
+import { AuthView, type AuthMode } from './components/AuthView';
 import { BookCoverImage } from './components/BookCoverImage';
 import { BorrowModal } from './components/BorrowModal';
+import { MemberDashboard } from './components/MemberDashboard';
 import { NotificationCenter } from './components/NotificationCenter';
 import { PdfReaderModal } from './components/PdfReaderModal';
+import { ProfileView } from './components/ProfileView';
 import {
   ADMIN_EMAIL,
   auth,
@@ -48,31 +59,56 @@ import {
 import { HERO_LIBRARY_IMAGE, SEED_BOOKS } from './seedBooks';
 import { OperationType } from './types';
 import type {
+  AccountStatus,
   Book,
   LibraryNotification,
   Loan,
   NavSection,
   UserProfile,
+  UserRole,
 } from './types';
+import {
+  getNavFromPath,
+  getPathForNav,
+  isProfileSuspended,
+  isUserAdmin,
+  mapAuthError,
+} from './utils/auth';
 import {
   formatTanggalId,
   hitungDetailTenggat,
-  toMillis,
 } from './utils/formatters';
+
+interface ServerAuthMe {
+  uid: string;
+  email: string | null;
+  emailVerified: boolean;
+  role: UserRole;
+  status: AccountStatus;
+}
 
 export default function App() {
   const [authReady, setAuthReady] = useState(false);
   const [firebaseUser, setFirebaseUser] = useState<User | null>(null);
   const [profile, setProfile] = useState<UserProfile | null>(null);
+  const [serverVerifiedAdmin, setServerVerifiedAdmin] = useState(false);
 
   const [books, setBooks] = useState<Book[]>(SEED_BOOKS);
   const [booksLoaded, setBooksLoaded] = useState(false);
+  const [catalogEmpty, setCatalogEmpty] = useState(false);
   const [loans, setLoans] = useState<Loan[]>([]);
   const [notifications, setNotifications] = useState<LibraryNotification[]>([]);
+  const [members, setMembers] = useState<UserProfile[]>([]);
 
-  const [activeNav, setActiveNav] = useState<NavSection>('katalog');
+  const [activeNav, setActiveNav] = useState<NavSection>(() =>
+    typeof window !== 'undefined' ? getNavFromPath(window.location.pathname) : 'katalog'
+  );
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedCategory, setSelectedCategory] = useState<string>('Semua');
+
+  const [authBusy, setAuthBusy] = useState(false);
+  const [authError, setAuthError] = useState<string | null>(null);
+  const [authInfo, setAuthInfo] = useState<string | null>(null);
 
   const [borrowTarget, setBorrowTarget] = useState<Book | null>(null);
   const [borrowing, setBorrowing] = useState(false);
@@ -85,65 +121,189 @@ export default function App() {
 
   const [nowMs, setNowMs] = useState(() => Date.now());
   const processingNotifsRef = useRef<Set<string>>(new Set());
+  const pendingAdminLoginRef = useRef(false);
+  const seededOnceRef = useRef(false);
 
-  // 1. Test Firestore connectivity & subscribe to auth state
+  const navigate = useCallback((section: NavSection, options?: { replace?: boolean }) => {
+    setActiveNav(section);
+    if (section !== 'login' && section !== 'register' && section !== 'admin-login') {
+      setAuthError(null);
+      setAuthInfo(null);
+    }
+    if (typeof window !== 'undefined') {
+      const targetPath = getPathForNav(section);
+      if (window.location.pathname !== targetPath) {
+        if (options?.replace) {
+          window.history.replaceState({ nav: section }, '', targetPath);
+        } else {
+          window.history.pushState({ nav: section }, '', targetPath);
+        }
+      }
+      window.scrollTo({ top: 0, behavior: 'auto' });
+    }
+  }, []);
+
+  // Sync activeNav with browser back/forward navigation
+  useEffect(() => {
+    const handlePopState = () => {
+      setActiveNav(getNavFromPath(window.location.pathname));
+    };
+    window.addEventListener('popstate', handlePopState);
+    return () => window.removeEventListener('popstate', handlePopState);
+  }, []);
+
+  const fetchServerAuthMe = useCallback(async (user: User): Promise<ServerAuthMe | null> => {
+    try {
+      const token = await user.getIdToken();
+      const res = await fetch('/api/auth/me', {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      if (!res.ok) return null;
+      return (await res.json()) as ServerAuthMe;
+    } catch {
+      return null;
+    }
+  }, []);
+
+  const syncUserProfile = useCallback(
+    async (
+      user: User,
+      options?: {
+        displayNameOverride?: string;
+        forceMemberOnCreate?: boolean;
+        touchLastLogin?: boolean;
+      }
+    ): Promise<UserProfile | null> => {
+      const userRef = doc(db, 'users', user.uid);
+      const snap = await getDoc(userRef);
+
+      const isVerifiedBootstrapAdmin =
+        !options?.forceMemberOnCreate &&
+        user.emailVerified &&
+        user.email?.toLowerCase() === ADMIN_EMAIL.toLowerCase();
+
+      if (!snap.exists()) {
+        const resolvedName =
+          options?.displayNameOverride?.trim() ||
+          user.displayName?.trim() ||
+          user.email?.split('@')[0] ||
+          'Anggota Pustaka';
+        const newProfilePayload = {
+          uid: user.uid,
+          email: user.email || 'anggota@pustaka.local',
+          displayName: resolvedName.slice(0, 120),
+          role: (isVerifiedBootstrapAdmin ? 'admin' : 'member') as UserRole,
+          status: 'active' as AccountStatus,
+          lastLoginAt: serverTimestamp(),
+          createdAt: serverTimestamp(),
+          updatedAt: serverTimestamp(),
+        };
+        await setDoc(userRef, newProfilePayload);
+        const createdSnap = await getDoc(userRef);
+        return createdSnap.exists() ? (createdSnap.data() as UserProfile) : null;
+      }
+
+      const existing = snap.data() as UserProfile;
+      if (isVerifiedBootstrapAdmin && existing.role !== 'admin') {
+        await updateDoc(userRef, {
+          role: 'admin',
+          lastLoginAt: serverTimestamp(),
+          updatedAt: serverTimestamp(),
+        });
+        return { ...existing, role: 'admin' };
+      }
+
+      if (options?.touchLastLogin) {
+        try {
+          await updateDoc(userRef, {
+            lastLoginAt: serverTimestamp(),
+            updatedAt: serverTimestamp(),
+          });
+        } catch {
+          // Ignore non-critical lastLoginAt timestamp failure
+        }
+      }
+
+      return existing;
+    },
+    []
+  );
+
+  // 1. Test Firestore connectivity & subscribe to persistent auth state
   useEffect(() => {
     testConnection();
     const unsub = onAuthStateChanged(auth, async (user) => {
+      if (pendingAdminLoginRef.current) {
+        return;
+      }
+
       setFirebaseUser(user);
       if (!user) {
         setProfile(null);
+        setServerVerifiedAdmin(false);
         setLoans([]);
         setNotifications([]);
+        setMembers([]);
         setAuthReady(true);
         return;
       }
 
-      const userPath = `users/${user.uid}`;
       try {
-        const userRef = doc(db, 'users', user.uid);
-        const snap = await getDoc(userRef);
-        const isVerifiedAdmin =
-          user.emailVerified && user.email === ADMIN_EMAIL;
-
-        if (!snap.exists()) {
-          const newProfile = {
-            uid: user.uid,
-            email: user.email || 'anggota@pustaka.local',
-            displayName: user.displayName || user.email?.split('@')[0] || 'Anggota Pustaka',
-            role: isVerifiedAdmin ? 'admin' : 'member',
-            createdAt: serverTimestamp(),
-            updatedAt: serverTimestamp(),
-          };
-          await setDoc(userRef, newProfile);
-          const createdSnap = await getDoc(userRef);
-          if (createdSnap.exists()) {
-            setProfile(createdSnap.data() as UserProfile);
-          }
-        } else {
-          const existingProfile = snap.data() as UserProfile;
-          if (isVerifiedAdmin && existingProfile.role !== 'admin') {
-            await updateDoc(userRef, {
-              role: 'admin',
-              updatedAt: serverTimestamp(),
-            });
-            setProfile({ ...existingProfile, role: 'admin' });
-          } else {
-            setProfile(existingProfile);
-          }
-        }
+        const [loadedProfile, serverMe] = await Promise.all([
+          syncUserProfile(user),
+          fetchServerAuthMe(user),
+        ]);
+        setProfile(loadedProfile);
+        setServerVerifiedAdmin(
+          Boolean(serverMe && serverMe.role === 'admin' && serverMe.status !== 'suspended')
+        );
       } catch (error) {
-        handleFirestoreError(error, OperationType.WRITE, userPath);
+        console.error('Gagal menyinkronkan profil pengguna:', error);
+        setServerVerifiedAdmin(false);
       } finally {
         setAuthReady(true);
       }
     });
     return () => unsub();
+  }, [fetchServerAuthMe, syncUserProfile]);
+
+  const isAdmin = useMemo(
+    () => isUserAdmin(firebaseUser, profile, serverVerifiedAdmin),
+    [firebaseUser, profile, serverVerifiedAdmin]
+  );
+
+  const isSuspended = useMemo(() => isProfileSuspended(profile), [profile]);
+
+  // 2. Subscribe to public catalog books
+  useEffect(() => {
+    const booksPath = 'books';
+    const q = query(collection(db, booksPath), orderBy('title', 'asc'));
+    const unsub = onSnapshot(
+      q,
+      (snapshot) => {
+        if (snapshot.empty) {
+          setBooks(SEED_BOOKS);
+          setCatalogEmpty(true);
+        } else {
+          const loaded = snapshot.docs.map((d) => d.data() as Book);
+          setBooks(loaded);
+          setCatalogEmpty(false);
+        }
+        setBooksLoaded(true);
+      },
+      (error) => {
+        handleFirestoreError(error, OperationType.LIST, booksPath);
+      }
+    );
+    return () => unsub();
   }, []);
 
-  // 2. Seed default curated books into Firestore once authenticated if missing
+  // 3. Seed default curated books into Firestore once when catalog is empty
   useEffect(() => {
-    if (!authReady || !firebaseUser || !firebaseUser.emailVerified) return;
+    if (!authReady || !firebaseUser || !booksLoaded || !catalogEmpty || seededOnceRef.current) {
+      return;
+    }
+    seededOnceRef.current = true;
 
     async function ensureSeedCatalog() {
       for (const seed of SEED_BOOKS) {
@@ -166,39 +326,14 @@ export default function App() {
     }
 
     ensureSeedCatalog();
-  }, [authReady, firebaseUser]);
+  }, [authReady, firebaseUser, booksLoaded, catalogEmpty]);
 
-  // 3. Subscribe to public catalog books
-  useEffect(() => {
-    const booksPath = 'books';
-    const q = query(collection(db, booksPath), orderBy('title', 'asc'));
-    const unsub = onSnapshot(
-      q,
-      (snapshot) => {
-        if (snapshot.empty) {
-          setBooks(SEED_BOOKS);
-        } else {
-          const loaded = snapshot.docs.map((d) => d.data() as Book);
-          setBooks(loaded);
-        }
-        setBooksLoaded(true);
-      },
-      (error) => {
-        handleFirestoreError(error, OperationType.LIST, booksPath);
-      }
-    );
-    return () => unsub();
-  }, []);
-
-  // 4. Subscribe to loans & notifications when authenticated
+  // 4. Subscribe to loans, notifications, and (for admins only) member directory
   useEffect(() => {
     if (!authReady || !firebaseUser) return;
 
-    const isAdminUser =
-      firebaseUser.emailVerified && firebaseUser.email === ADMIN_EMAIL;
-
     const loansPath = 'loans';
-    const loansQuery = isAdminUser
+    const loansQuery = isAdmin
       ? query(collection(db, loansPath), orderBy('borrowedAt', 'desc'))
       : query(
           collection(db, loansPath),
@@ -221,7 +356,7 @@ export default function App() {
     );
 
     const notifsPath = 'notifications';
-    const notifsQuery = isAdminUser
+    const notifsQuery = isAdmin
       ? query(collection(db, notifsPath), orderBy('createdAt', 'desc'))
       : query(
           collection(db, notifsPath),
@@ -240,11 +375,29 @@ export default function App() {
       }
     );
 
+    let unsubMembers: (() => void) | undefined;
+    if (isAdmin) {
+      const usersPath = 'users';
+      const usersQuery = query(collection(db, usersPath), orderBy('createdAt', 'desc'));
+      unsubMembers = onSnapshot(
+        usersQuery,
+        (snapshot) => {
+          setMembers(snapshot.docs.map((d) => d.data() as UserProfile));
+        },
+        (error) => {
+          console.warn('Daftar anggota tidak dapat dimuat:', error);
+        }
+      );
+    } else {
+      setMembers([]);
+    }
+
     return () => {
       unsubLoans();
       unsubNotifs();
+      if (unsubMembers) unsubMembers();
     };
-  }, [authReady, firebaseUser]);
+  }, [authReady, firebaseUser, isAdmin]);
 
   // 5. Clock tick for live due countdowns & overdue detection
   useEffect(() => {
@@ -256,7 +409,7 @@ export default function App() {
 
   // 6. Automatic Overdue Notification Engine
   useEffect(() => {
-    if (!authReady || !firebaseUser || !firebaseUser.emailVerified) return;
+    if (!authReady || !firebaseUser || isSuspended) return;
 
     const todayKey = new Date(nowMs).toISOString().slice(0, 10);
 
@@ -361,30 +514,299 @@ export default function App() {
     }
 
     runOverdueAutomation();
-  }, [authReady, firebaseUser, loans, notifications, nowMs]);
+  }, [authReady, firebaseUser, isSuspended, loans, notifications, nowMs]);
 
-  const handleSignIn = async () => {
+  // Dual-Role Authentication Handlers
+  const finalizeAdminCheck = useCallback(
+    async (user: User): Promise<boolean> => {
+      await user.getIdToken(true);
+      const [loadedProfile, serverMe] = await Promise.all([
+        syncUserProfile(user, { touchLastLogin: true }),
+        fetchServerAuthMe(user),
+      ]);
+
+      const verifiedAdmin =
+        Boolean(serverMe && serverMe.role === 'admin' && serverMe.status !== 'suspended') ||
+        isUserAdmin(user, loadedProfile, false);
+
+      if (loadedProfile?.status === 'suspended' || serverMe?.status === 'suspended') {
+        await signOut(auth);
+        setFirebaseUser(null);
+        setProfile(null);
+        setServerVerifiedAdmin(false);
+        setAuthError('Akun administrator ini sedang ditangguhkan.');
+        return false;
+      }
+
+      if (!verifiedAdmin) {
+        await signOut(auth);
+        setFirebaseUser(null);
+        setProfile(null);
+        setServerVerifiedAdmin(false);
+
+        if (
+          !user.emailVerified &&
+          (loadedProfile?.role === 'admin' ||
+            user.email?.toLowerCase() === ADMIN_EMAIL.toLowerCase())
+        ) {
+          setAuthError(
+            'Email administrator belum terverifikasi. Periksa kotak masuk email Anda untuk memverifikasi akun sebelum masuk ke Portal Admin.'
+          );
+        } else {
+          setAuthError(
+            'Akses ditolak. Akun ini terdaftar sebagai Anggota (Member), bukan Administrator. Silakan masuk melalui halaman Login Anggota.'
+          );
+        }
+        return false;
+      }
+
+      setFirebaseUser(user);
+      setProfile(loadedProfile);
+      setServerVerifiedAdmin(true);
+      setBannerMessage({
+        type: 'success',
+        text: 'Berhasil masuk ke Dashboard Administrator.',
+      });
+      navigate('admin');
+      return true;
+    },
+    [fetchServerAuthMe, navigate, syncUserProfile]
+  );
+
+  const handleMemberLogin = async (email: string, password: string) => {
+    setAuthBusy(true);
+    setAuthError(null);
+    setAuthInfo(null);
     try {
-      await signInWithPopup(auth, googleProvider);
-      setBannerMessage({ type: 'success', text: 'Berhasil masuk ke Pustaka Aksara.' });
+      const cred = await signInWithEmailAndPassword(auth, email, password);
+      const [loadedProfile, serverMe] = await Promise.all([
+        syncUserProfile(cred.user, { touchLastLogin: true }),
+        fetchServerAuthMe(cred.user),
+      ]);
+      setFirebaseUser(cred.user);
+      setProfile(loadedProfile);
+      setServerVerifiedAdmin(
+        Boolean(serverMe && serverMe.role === 'admin' && serverMe.status !== 'suspended')
+      );
+      setBannerMessage({
+        type: 'success',
+        text: `Selamat datang kembali, ${loadedProfile?.displayName || cred.user.email}.`,
+      });
+      navigate('dashboard');
+    } catch (err) {
+      setAuthError(mapAuthError(err));
+    } finally {
+      setAuthBusy(false);
+    }
+  };
+
+  const handleMemberRegister = async (
+    displayName: string,
+    email: string,
+    password: string
+  ) => {
+    setAuthBusy(true);
+    setAuthError(null);
+    setAuthInfo(null);
+    try {
+      const cred = await createUserWithEmailAndPassword(auth, email, password);
+      await updateProfile(cred.user, { displayName });
+      const createdProfile = await syncUserProfile(cred.user, {
+        displayNameOverride: displayName,
+        forceMemberOnCreate: true,
+      });
+
+      let verificationSent = false;
+      try {
+        await sendEmailVerification(cred.user);
+        verificationSent = true;
+      } catch {
+        // Non-blocking if email rate limit is hit
+      }
+
+      setFirebaseUser(cred.user);
+      setProfile(createdProfile);
+      setServerVerifiedAdmin(false);
+      setBannerMessage({
+        type: 'success',
+        text: verificationSent
+          ? 'Pendaftaran berhasil sebagai Anggota. Tautan verifikasi email telah dikirim ke kotak masuk Anda.'
+          : 'Pendaftaran berhasil sebagai Anggota. Anda dapat mengirim ulang verifikasi email dari halaman Profil.',
+      });
+      navigate('dashboard');
+    } catch (err) {
+      setAuthError(mapAuthError(err));
+    } finally {
+      setAuthBusy(false);
+    }
+  };
+
+  const handleAdminLogin = async (email: string, password: string) => {
+    setAuthBusy(true);
+    setAuthError(null);
+    setAuthInfo(null);
+    pendingAdminLoginRef.current = true;
+    try {
+      const cred = await signInWithEmailAndPassword(auth, email, password);
+      await finalizeAdminCheck(cred.user);
+    } catch (err) {
+      setAuthError(mapAuthError(err));
+    } finally {
+      pendingAdminLoginRef.current = false;
+      setAuthBusy(false);
+      setAuthReady(true);
+    }
+  };
+
+  const handleGoogleLogin = async (intent: 'member' | 'admin') => {
+    setAuthBusy(true);
+    setAuthError(null);
+    setAuthInfo(null);
+    if (intent === 'admin') {
+      pendingAdminLoginRef.current = true;
+    }
+    try {
+      const cred = await signInWithPopup(auth, googleProvider);
+      if (intent === 'admin') {
+        await finalizeAdminCheck(cred.user);
+      } else {
+        const [loadedProfile, serverMe] = await Promise.all([
+          syncUserProfile(cred.user, { touchLastLogin: true }),
+          fetchServerAuthMe(cred.user),
+        ]);
+        const adminActive = Boolean(
+          serverMe && serverMe.role === 'admin' && serverMe.status !== 'suspended'
+        );
+        setFirebaseUser(cred.user);
+        setProfile(loadedProfile);
+        setServerVerifiedAdmin(adminActive);
+        setBannerMessage({
+          type: 'success',
+          text: 'Berhasil masuk ke Pustaka Aksara.',
+        });
+        navigate(
+          isUserAdmin(cred.user, loadedProfile, adminActive) ? 'admin' : 'dashboard'
+        );
+      }
+    } catch (err) {
+      setAuthError(mapAuthError(err));
+    } finally {
+      pendingAdminLoginRef.current = false;
+      setAuthBusy(false);
+      setAuthReady(true);
+    }
+  };
+
+  const handleResetPassword = async (email: string) => {
+    setAuthBusy(true);
+    setAuthError(null);
+    setAuthInfo(null);
+    try {
+      await sendPasswordResetEmail(auth, email);
+      setAuthInfo(
+        'Tautan atur ulang kata sandi telah dikirim apabila alamat email tersebut terdaftar.'
+      );
+    } catch (err) {
+      setAuthError(mapAuthError(err));
+    } finally {
+      setAuthBusy(false);
+    }
+  };
+
+  const handleResendVerification = async () => {
+    if (!auth.currentUser) return;
+    try {
+      await sendEmailVerification(auth.currentUser);
+      setBannerMessage({
+        type: 'success',
+        text: `Tautan verifikasi baru telah dikirim ke ${auth.currentUser.email}.`,
+      });
     } catch (err) {
       setBannerMessage({
         type: 'error',
-        text: err instanceof Error ? err.message : 'Gagal masuk dengan akun Google.',
+        text: mapAuthError(err),
       });
+    }
+  };
+
+  const handleUpdateProfile = async (data: {
+    displayName: string;
+    phone: string;
+    institution: string;
+    bio: string;
+  }) => {
+    if (!firebaseUser) return;
+    const userPath = `users/${firebaseUser.uid}`;
+    try {
+      await updateDoc(doc(db, 'users', firebaseUser.uid), {
+        displayName: data.displayName,
+        phone: data.phone,
+        institution: data.institution,
+        bio: data.bio,
+        updatedAt: serverTimestamp(),
+      });
+      await updateProfile(firebaseUser, { displayName: data.displayName }).catch(() => {});
+      setProfile((prev) =>
+        prev
+          ? {
+              ...prev,
+              displayName: data.displayName,
+              phone: data.phone,
+              institution: data.institution,
+              bio: data.bio,
+            }
+          : prev
+      );
+    } catch (error) {
+      handleFirestoreError(error, OperationType.UPDATE, userPath);
+    }
+  };
+
+  const handleChangePassword = async (currentPassword: string, newPassword: string) => {
+    const user = auth.currentUser;
+    if (!user || !user.email) {
+      throw new Error('Sesi pengguna tidak valid.');
+    }
+    try {
+      const credential = EmailAuthProvider.credential(user.email, currentPassword);
+      await reauthenticateWithCredential(user, credential);
+      await updatePassword(user, newPassword);
+    } catch (err) {
+      throw new Error(mapAuthError(err));
     }
   };
 
   const handleSignOut = async () => {
     await signOut(auth);
-    setActiveNav('katalog');
+    setServerVerifiedAdmin(false);
+    setProfile(null);
+    setLoans([]);
+    setNotifications([]);
+    setMembers([]);
     setReaderLoan(null);
     setBorrowTarget(null);
+    setBannerMessage({ type: 'info', text: 'Anda telah keluar dari akun Pustaka Aksara.' });
+    navigate('katalog');
   };
 
+  // Circulation Handlers
   const handleBorrowBook = async (book: Book, durationMinutes: number) => {
     if (!firebaseUser) {
-      await handleSignIn();
+      setBorrowTarget(null);
+      setBannerMessage({
+        type: 'info',
+        text: 'Silakan masuk atau daftar sebagai anggota terlebih dahulu untuk meminjam buku.',
+      });
+      navigate('login');
+      return;
+    }
+
+    if (isSuspended) {
+      setBorrowTarget(null);
+      setBannerMessage({
+        type: 'error',
+        text: 'Akun Anda sedang ditangguhkan oleh administrator sehingga tidak dapat meminjam buku baru.',
+      });
       return;
     }
 
@@ -461,6 +883,14 @@ export default function App() {
   };
 
   const handleReturnBook = async (loan: Loan) => {
+    if (isSuspended && !isAdmin) {
+      setBannerMessage({
+        type: 'error',
+        text: 'Akun Anda sedang ditangguhkan. Hubungi administrator untuk menyelesaikan pengembalian.',
+      });
+      return;
+    }
+
     const loanPath = `loans/${loan.id}`;
     try {
       const bookRef = doc(db, 'books', loan.bookId);
@@ -518,7 +948,7 @@ export default function App() {
   };
 
   const handleMarkAllNotifsRead = async () => {
-    const unread = notifications.filter((n) => !n.isRead);
+    const unread = myNotifications.filter((n) => !n.isRead);
     if (unread.length === 0) return;
     try {
       const batch = writeBatch(db);
@@ -548,16 +978,57 @@ export default function App() {
     }
   };
 
+  const handleUpdateBook = async (book: Book, updates: Partial<Book>) => {
+    const bookPath = `books/${book.id}`;
+    const bookRef = doc(db, 'books', book.id);
+    try {
+      const snap = await getDoc(bookRef);
+      if (!snap.exists()) {
+        await setDoc(bookRef, {
+          ...book,
+          ...updates,
+          uploadedBy: book.uploadedBy || firebaseUser?.uid || 'admin',
+          createdAt: serverTimestamp(),
+          updatedAt: serverTimestamp(),
+        });
+      } else {
+        await updateDoc(bookRef, {
+          ...updates,
+          updatedAt: serverTimestamp(),
+        });
+      }
+      setBannerMessage({
+        type: 'success',
+        text: `Data koleksi "${updates.title || book.title}" berhasil diperbarui.`,
+      });
+    } catch (error) {
+      handleFirestoreError(error, OperationType.UPDATE, bookPath);
+    }
+  };
+
   const handleUpdateBookCopies = async (book: Book, delta: number) => {
     const nextTotal = Math.max(1, book.totalCopies + delta);
     const nextAvail = Math.min(nextTotal, Math.max(0, book.availableCopies + delta));
     const bookPath = `books/${book.id}`;
+    const bookRef = doc(db, 'books', book.id);
     try {
-      await updateDoc(doc(db, 'books', book.id), {
-        totalCopies: nextTotal,
-        availableCopies: nextAvail,
-        updatedAt: serverTimestamp(),
-      });
+      const snap = await getDoc(bookRef);
+      if (!snap.exists()) {
+        await setDoc(bookRef, {
+          ...book,
+          totalCopies: nextTotal,
+          availableCopies: nextAvail,
+          uploadedBy: book.uploadedBy || firebaseUser?.uid || 'admin',
+          createdAt: serverTimestamp(),
+          updatedAt: serverTimestamp(),
+        });
+      } else {
+        await updateDoc(bookRef, {
+          totalCopies: nextTotal,
+          availableCopies: nextAvail,
+          updatedAt: serverTimestamp(),
+        });
+      }
     } catch (error) {
       handleFirestoreError(error, OperationType.UPDATE, bookPath);
     }
@@ -577,6 +1048,58 @@ export default function App() {
       setBannerMessage({ type: 'info', text: `Koleksi "${book.title}" telah dihapus.` });
     } catch (error) {
       handleFirestoreError(error, OperationType.DELETE, bookPath);
+    }
+  };
+
+  const handleUpdateMemberStatus = async (member: UserProfile, nextStatus: AccountStatus) => {
+    const userPath = `users/${member.uid}`;
+    try {
+      await updateDoc(doc(db, 'users', member.uid), {
+        status: nextStatus,
+        updatedAt: serverTimestamp(),
+      });
+    } catch (error) {
+      handleFirestoreError(error, OperationType.UPDATE, userPath);
+    }
+  };
+
+  const handleUpdateMemberRole = async (member: UserProfile, nextRole: UserRole) => {
+    const token = await auth.currentUser?.getIdToken();
+    if (!token) {
+      throw new Error('Sesi administrator tidak valid.');
+    }
+
+    const res = await fetch(`/api/admin/members/${encodeURIComponent(member.uid)}/role`, {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${token}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({ role: nextRole }),
+    });
+
+    const payload = (await res.json().catch(() => ({}))) as {
+      updated?: boolean;
+      mode?: string;
+      error?: string;
+    };
+
+    if (!res.ok) {
+      throw new Error(payload.error || 'Gagal memperbarui peran pengguna di server.');
+    }
+
+    // When Admin SDK service account credentials are not set (e.g. preview Starter tier),
+    // update the Firestore profile role directly as a verified admin.
+    if (payload.mode === 'firestore_rules_only') {
+      const userPath = `users/${member.uid}`;
+      try {
+        await updateDoc(doc(db, 'users', member.uid), {
+          role: nextRole,
+          updatedAt: serverTimestamp(),
+        });
+      } catch (error) {
+        handleFirestoreError(error, OperationType.UPDATE, userPath);
+      }
     }
   };
 
@@ -708,71 +1231,96 @@ export default function App() {
     });
   }, [books, searchQuery, selectedCategory]);
 
-  const isAdmin = profile?.role === 'admin' && profile.email === ADMIN_EMAIL;
+  const navItems: { id: NavSection; label: string }[] = useMemo(() => {
+    if (!firebaseUser) {
+      return [
+        { id: 'katalog', label: 'Katalog' },
+        { id: 'pinjaman', label: 'Rak Pinjaman' },
+        { id: 'notifikasi', label: 'Notifikasi' },
+      ];
+    }
+    if (isAdmin) {
+      return [
+        { id: 'katalog', label: 'Katalog' },
+        { id: 'dashboard', label: 'Dasbor' },
+        {
+          id: 'notifikasi',
+          label: `Notifikasi${unreadNotifCount > 0 ? ` (${unreadNotifCount})` : ''}`,
+        },
+        { id: 'profil', label: 'Profil' },
+        { id: 'admin', label: 'Admin' },
+      ];
+    }
+    return [
+      { id: 'katalog', label: 'Katalog' },
+      { id: 'dashboard', label: 'Dasbor' },
+      {
+        id: 'pinjaman',
+        label: `Pinjaman${myActiveLoans.length > 0 ? ` (${myActiveLoans.length})` : ''}`,
+      },
+      {
+        id: 'notifikasi',
+        label: `Notifikasi${unreadNotifCount > 0 ? ` (${unreadNotifCount})` : ''}`,
+      },
+      { id: 'profil', label: 'Profil' },
+    ];
+  }, [firebaseUser, isAdmin, myActiveLoans.length, unreadNotifCount]);
+
+  const handleAuthModeChange = (mode: AuthMode) => {
+    setAuthError(null);
+    setAuthInfo(null);
+    navigate(mode);
+  };
+
+  const renderAuthView = (mode: AuthMode) => (
+    <AuthView
+      mode={mode}
+      busy={authBusy}
+      errorMessage={authError}
+      infoMessage={authInfo}
+      onChangeMode={handleAuthModeChange}
+      onMemberLogin={handleMemberLogin}
+      onMemberRegister={handleMemberRegister}
+      onAdminLogin={handleAdminLogin}
+      onGoogleLogin={handleGoogleLogin}
+      onResetPassword={handleResetPassword}
+      onBackToCatalog={() => navigate('katalog')}
+    />
+  );
 
   return (
     <div className="min-h-screen flex flex-col bg-[#FBF9F5] text-[#1C1917]">
       {/* Strict 1-Row, 3-Zone Top Bar Contract */}
       <header className="sticky top-0 z-30 bg-[#FBF9F5]/95 backdrop-blur-sm border-b border-stone-200">
-        <div className="max-w-[1360px] mx-auto px-6 h-16 flex items-center justify-between gap-8">
+        <div className="max-w-[1360px] mx-auto px-6 h-16 flex items-center justify-between gap-6">
           {/* Zone 1: Single-line Brand Wordmark */}
           <button
             type="button"
-            onClick={() => setActiveNav('katalog')}
+            onClick={() => navigate('katalog')}
             className="font-serif text-xl font-semibold tracking-tight text-stone-900 whitespace-nowrap shrink-0 cursor-pointer"
           >
             Pustaka Aksara
           </button>
 
-          {/* Zone 2: 4 Single-line Nav Links */}
+          {/* Zone 2: Concise Role-Aware Nav Links */}
           <nav
             aria-label="Navigasi utama"
-            className="flex items-center gap-6 overflow-x-auto no-scrollbar"
+            className="flex items-center gap-5 sm:gap-6 overflow-x-auto no-scrollbar"
           >
-            <button
-              type="button"
-              onClick={() => setActiveNav('katalog')}
-              className={`py-1 text-sm font-medium border-b-2 transition-colors whitespace-nowrap shrink-0 ${
-                activeNav === 'katalog'
-                  ? 'border-[#9A3412] text-stone-900'
-                  : 'border-transparent text-stone-600 hover:text-stone-900'
-              }`}
-            >
-              Katalog
-            </button>
-            <button
-              type="button"
-              onClick={() => setActiveNav('pinjaman')}
-              className={`py-1 text-sm font-medium border-b-2 transition-colors whitespace-nowrap shrink-0 ${
-                activeNav === 'pinjaman'
-                  ? 'border-[#9A3412] text-stone-900'
-                  : 'border-transparent text-stone-600 hover:text-stone-900'
-              }`}
-            >
-              Rak Pinjaman{myActiveLoans.length > 0 ? ` (${myActiveLoans.length})` : ''}
-            </button>
-            <button
-              type="button"
-              onClick={() => setActiveNav('notifikasi')}
-              className={`py-1 text-sm font-medium border-b-2 transition-colors whitespace-nowrap shrink-0 ${
-                activeNav === 'notifikasi'
-                  ? 'border-[#9A3412] text-stone-900'
-                  : 'border-transparent text-stone-600 hover:text-stone-900'
-              }`}
-            >
-              Notifikasi{unreadNotifCount > 0 ? ` (${unreadNotifCount})` : ''}
-            </button>
-            <button
-              type="button"
-              onClick={() => setActiveNav('admin')}
-              className={`py-1 text-sm font-medium border-b-2 transition-colors whitespace-nowrap shrink-0 ${
-                activeNav === 'admin'
-                  ? 'border-[#9A3412] text-stone-900'
-                  : 'border-transparent text-stone-600 hover:text-stone-900'
-              }`}
-            >
-              Panel Admin
-            </button>
+            {navItems.map((item) => (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => navigate(item.id)}
+                className={`py-1 text-sm font-medium border-b-2 transition-colors whitespace-nowrap shrink-0 ${
+                  activeNav === item.id
+                    ? 'border-[#9A3412] text-stone-900'
+                    : 'border-transparent text-stone-600 hover:text-stone-900'
+                }`}
+              >
+                {item.label}
+              </button>
+            ))}
           </nav>
 
           {/* Zone 3: 1 Primary Action */}
@@ -782,21 +1330,19 @@ export default function App() {
                 type="button"
                 onClick={handleSignOut}
                 className="inline-flex items-center gap-2 px-4 py-2 text-xs font-medium text-stone-800 bg-white border border-stone-300 rounded-lg hover:bg-stone-50 transition-colors whitespace-nowrap shrink-0"
-                title={`Masuk sebagai ${firebaseUser.email}`}
+                title={`Masuk sebagai ${firebaseUser.email} (${isAdmin ? 'Admin' : 'Anggota'})`}
               >
                 <LogOut className="w-3.5 h-3.5" />
-                <span className="max-w-[140px] truncate">
-                  {profile?.displayName || firebaseUser.displayName || 'Keluar'}
-                </span>
+                <span>Keluar</span>
               </button>
             ) : (
               <button
                 type="button"
-                onClick={handleSignIn}
+                onClick={() => navigate('login')}
                 className="inline-flex items-center gap-2 px-4 py-2 text-xs font-medium text-white bg-[#9A3412] rounded-lg hover:bg-[#7C2D12] transition-colors whitespace-nowrap shrink-0"
               >
                 <LogIn className="w-3.5 h-3.5" />
-                Masuk Google
+                <span>Masuk</span>
               </button>
             )}
           </div>
@@ -806,37 +1352,42 @@ export default function App() {
       {/* Main Content Container */}
       <main className="flex-1 max-w-[1360px] w-full mx-auto px-6 py-8 space-y-10">
         {/* Live Overdue Alert Banner if borrower has overdue books */}
-        {firebaseUser && myOverdueLoans.length > 0 && activeNav !== 'notifikasi' && (
-          <div className="bg-red-50 border border-red-200 rounded-xl px-5 py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            <div className="flex items-start sm:items-center gap-3 text-sm text-red-900">
-              <AlertTriangle className="w-4 h-4 text-red-700 shrink-0 mt-0.5 sm:mt-0" />
-              <span>
-                Anda memiliki{' '}
-                <strong className="font-semibold tabular-nums">
-                  {myOverdueLoans.length} pinjaman buku terlambat
-                </strong>{' '}
-                yang telah melewati batas pengembalian.
-              </span>
+        {firebaseUser &&
+          myOverdueLoans.length > 0 &&
+          activeNav !== 'notifikasi' &&
+          activeNav !== 'login' &&
+          activeNav !== 'register' &&
+          activeNav !== 'admin-login' && (
+            <div className="bg-red-50 border border-red-200 rounded-xl px-5 py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div className="flex items-start sm:items-center gap-3 text-sm text-red-900">
+                <AlertTriangle className="w-4 h-4 text-red-700 shrink-0 mt-0.5 sm:mt-0" />
+                <span>
+                  Anda memiliki{' '}
+                  <strong className="font-semibold tabular-nums">
+                    {myOverdueLoans.length} pinjaman buku terlambat
+                  </strong>{' '}
+                  yang telah melewati batas pengembalian.
+                </span>
+              </div>
+              <div className="flex items-center gap-2 shrink-0">
+                <button
+                  type="button"
+                  onClick={() => navigate('notifikasi')}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-red-900 bg-white border border-red-300 rounded-lg hover:bg-red-100/60 transition-colors whitespace-nowrap"
+                >
+                  <Bell className="w-3.5 h-3.5" />
+                  Lihat Notifikasi
+                </button>
+                <button
+                  type="button"
+                  onClick={() => navigate('pinjaman')}
+                  className="px-3 py-1.5 text-xs font-semibold text-white bg-red-700 rounded-lg hover:bg-red-800 transition-colors whitespace-nowrap"
+                >
+                  Kembalikan Sekarang
+                </button>
+              </div>
             </div>
-            <div className="flex items-center gap-2 shrink-0">
-              <button
-                type="button"
-                onClick={() => setActiveNav('notifikasi')}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-red-900 bg-white border border-red-300 rounded-lg hover:bg-red-100/60 transition-colors whitespace-nowrap"
-              >
-                <Bell className="w-3.5 h-3.5" />
-                Lihat Notifikasi
-              </button>
-              <button
-                type="button"
-                onClick={() => setActiveNav('pinjaman')}
-                className="px-3 py-1.5 text-xs font-semibold text-white bg-red-700 rounded-lg hover:bg-red-800 transition-colors whitespace-nowrap"
-              >
-                Kembalikan Sekarang
-              </button>
-            </div>
-          </div>
-        )}
+          )}
 
         {/* Action Feedback Toast Banner */}
         {bannerMessage && (
@@ -868,6 +1419,11 @@ export default function App() {
           </div>
         )}
 
+        {/* AUTH VIEWS */}
+        {activeNav === 'login' && renderAuthView('login')}
+        {activeNav === 'register' && renderAuthView('register')}
+        {activeNav === 'admin-login' && renderAuthView('admin-login')}
+
         {/* SECTION 1: KATALOG */}
         {activeNav === 'katalog' && (
           <div className="space-y-12">
@@ -891,30 +1447,39 @@ export default function App() {
                     {firebaseUser ? (
                       <button
                         type="button"
-                        onClick={() => setActiveNav('pinjaman')}
+                        onClick={() => navigate('dashboard')}
                         className="inline-flex items-center gap-2 px-5 py-2.5 text-sm font-medium bg-[#9A3412] text-white rounded-lg hover:bg-[#7C2D12] transition-colors whitespace-nowrap"
                       >
                         <BookOpen className="w-4 h-4" />
-                        Buka Rak Pinjaman Saya ({myActiveLoans.length})
+                        Buka Dasbor Anggota ({myActiveLoans.length} Aktif)
                       </button>
                     ) : (
-                      <button
-                        type="button"
-                        onClick={handleSignIn}
-                        className="inline-flex items-center gap-2 px-5 py-2.5 text-sm font-medium bg-[#9A3412] text-white rounded-lg hover:bg-[#7C2D12] transition-colors whitespace-nowrap"
-                      >
-                        <LogIn className="w-4 h-4" />
-                        Masuk untuk Meminjam Buku
-                      </button>
+                      <>
+                        <button
+                          type="button"
+                          onClick={() => navigate('login')}
+                          className="inline-flex items-center gap-2 px-5 py-2.5 text-sm font-medium bg-[#9A3412] text-white rounded-lg hover:bg-[#7C2D12] transition-colors whitespace-nowrap"
+                        >
+                          <LogIn className="w-4 h-4" />
+                          Masuk untuk Meminjam
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => navigate('register')}
+                          className="px-4 py-2.5 text-sm font-medium text-stone-800 bg-[#FBF9F5] border border-stone-300 rounded-lg hover:bg-stone-100 transition-colors whitespace-nowrap"
+                        >
+                          Daftar Anggota
+                        </button>
+                      </>
                     )}
 
                     {isAdmin && (
                       <button
                         type="button"
-                        onClick={() => setActiveNav('admin')}
+                        onClick={() => navigate('admin')}
                         className="px-4 py-2.5 text-sm font-medium text-stone-800 bg-[#FBF9F5] border border-stone-300 rounded-lg hover:bg-stone-100 transition-colors whitespace-nowrap"
                       >
-                        Unggah PDF di Panel Admin
+                        Buka Panel Admin
                       </button>
                     )}
                   </div>
@@ -1092,10 +1657,10 @@ export default function App() {
                           ) : (
                             <button
                               type="button"
-                              disabled={isOut}
+                              disabled={isOut || isSuspended}
                               onClick={() => {
                                 if (!firebaseUser) {
-                                  handleSignIn();
+                                  navigate('login');
                                 } else {
                                   setBorrowTarget(book);
                                 }
@@ -1103,7 +1668,11 @@ export default function App() {
                               className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 text-xs font-medium text-white bg-[#9A3412] hover:bg-[#7C2D12] disabled:bg-stone-300 disabled:text-stone-600 rounded-lg transition-colors whitespace-nowrap"
                             >
                               <BookOpen className="w-3.5 h-3.5" />
-                              {isOut ? 'Stok Habis' : 'Pinjam & Baca'}
+                              {isSuspended
+                                ? 'Akun Ditangguhkan'
+                                : isOut
+                                  ? 'Stok Habis'
+                                  : 'Pinjam & Baca'}
                             </button>
                           )}
                         </div>
@@ -1116,7 +1685,26 @@ export default function App() {
           </div>
         )}
 
-        {/* SECTION 2: RAK PINJAMAN */}
+        {/* SECTION 2: MEMBER DASHBOARD */}
+        {activeNav === 'dashboard' &&
+          (firebaseUser ? (
+            <MemberDashboard
+              firebaseUser={firebaseUser}
+              profile={profile}
+              books={books}
+              loans={myLoans}
+              notifications={myNotifications}
+              nowMs={nowMs}
+              onOpenReader={(loan) => setReaderLoan(loan)}
+              onReturnBook={handleReturnBook}
+              onNavigate={(section) => navigate(section)}
+              onResendVerification={handleResendVerification}
+            />
+          ) : (
+            renderAuthView('login')
+          ))}
+
+        {/* SECTION 3: RAK PINJAMAN */}
         {activeNav === 'pinjaman' && (
           <section className="space-y-8">
             <div className="border-b border-stone-200 pb-5 space-y-1">
@@ -1138,16 +1726,25 @@ export default function App() {
                   Masuk untuk Mengakses Rak Pinjaman
                 </h3>
                 <p className="text-sm text-stone-600 max-w-md mx-auto">
-                  Daftar buku yang Anda pinjam dan progres halaman baca terakhir tersimpan otomatis pada akun Anda.
+                  Daftar buku yang Anda pinjam dan progres halaman baca terakhir tersimpan otomatis pada akun anggota Anda.
                 </p>
-                <button
-                  type="button"
-                  onClick={handleSignIn}
-                  className="inline-flex items-center gap-2 px-5 py-2.5 text-sm font-medium bg-[#9A3412] text-white rounded-lg hover:bg-[#7C2D12] transition-colors whitespace-nowrap"
-                >
-                  <LogIn className="w-4 h-4" />
-                  Masuk dengan Google
-                </button>
+                <div className="flex flex-wrap items-center justify-center gap-3">
+                  <button
+                    type="button"
+                    onClick={() => navigate('login')}
+                    className="inline-flex items-center gap-2 px-5 py-2.5 text-sm font-medium bg-[#9A3412] text-white rounded-lg hover:bg-[#7C2D12] transition-colors whitespace-nowrap"
+                  >
+                    <LogIn className="w-4 h-4" />
+                    Masuk Anggota
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => navigate('register')}
+                    className="px-5 py-2.5 text-sm font-medium text-stone-800 bg-white border border-stone-300 rounded-lg hover:bg-stone-50 transition-colors whitespace-nowrap"
+                  >
+                    Daftar Akun Baru
+                  </button>
+                </div>
               </div>
             ) : myLoans.length === 0 ? (
               <div className="bg-white border border-stone-200 rounded-xl p-12 text-center space-y-4">
@@ -1160,7 +1757,7 @@ export default function App() {
                 </p>
                 <button
                   type="button"
-                  onClick={() => setActiveNav('katalog')}
+                  onClick={() => navigate('katalog')}
                   className="px-4 py-2 text-sm font-medium bg-[#9A3412] text-white rounded-lg hover:bg-[#7C2D12] transition-colors whitespace-nowrap"
                 >
                   Lihat Katalog Buku
@@ -1241,8 +1838,9 @@ export default function App() {
                                 </button>
                                 <button
                                   type="button"
+                                  disabled={isSuspended && !isAdmin}
                                   onClick={() => handleReturnBook(loan)}
-                                  className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium text-stone-800 bg-white border border-stone-300 hover:bg-stone-50 rounded-lg transition-colors whitespace-nowrap"
+                                  className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium text-stone-800 bg-white border border-stone-300 hover:bg-stone-50 disabled:opacity-50 rounded-lg transition-colors whitespace-nowrap"
                                 >
                                   <RotateCcw className="w-3.5 h-3.5" />
                                   Kembalikan
@@ -1289,13 +1887,13 @@ export default function App() {
           </section>
         )}
 
-        {/* SECTION 3: NOTIFIKASI */}
+        {/* SECTION 4: NOTIFIKASI */}
         {activeNav === 'notifikasi' && (
           <NotificationCenter
             notifications={myNotifications}
             loans={myLoans}
             isSignedIn={Boolean(firebaseUser)}
-            onSignIn={handleSignIn}
+            onSignIn={() => navigate('login')}
             onMarkRead={handleMarkNotifRead}
             onMarkAllRead={handleMarkAllNotifsRead}
             onOpenReader={(loan) => setReaderLoan(loan)}
@@ -1303,48 +1901,80 @@ export default function App() {
           />
         )}
 
-        {/* SECTION 4: PANEL ADMIN */}
-        {activeNav === 'admin' && (
-          <AdminDashboard
-            profile={profile}
-            books={books}
-            loans={loans}
-            notifications={notifications}
-            onCreateBook={handleCreateBook}
-            onUpdateBookCopies={handleUpdateBookCopies}
-            onDeleteBook={handleDeleteBook}
-            onSimulateOverdue={handleSimulateOverdue}
-            onSendManualReminder={handleSendManualReminder}
-            onAdminReturnLoan={handleReturnBook}
-          />
-        )}
+        {/* SECTION 5: PROFIL */}
+        {activeNav === 'profil' &&
+          (firebaseUser ? (
+            <ProfileView
+              firebaseUser={firebaseUser}
+              profile={profile}
+              onUpdateProfile={handleUpdateProfile}
+              onChangePassword={handleChangePassword}
+              onResendVerification={handleResendVerification}
+              onSignOut={handleSignOut}
+            />
+          ) : (
+            renderAuthView('login')
+          ))}
+
+        {/* SECTION 6: PANEL ADMIN (Protected) */}
+        {activeNav === 'admin' &&
+          (!firebaseUser ? (
+            renderAuthView('admin-login')
+          ) : (
+            <AdminDashboard
+              firebaseUser={firebaseUser}
+              profile={profile}
+              serverVerifiedAdmin={serverVerifiedAdmin}
+              books={books}
+              loans={loans}
+              members={members}
+              notifications={notifications}
+              onCreateBook={handleCreateBook}
+              onUpdateBook={handleUpdateBook}
+              onUpdateBookCopies={handleUpdateBookCopies}
+              onDeleteBook={handleDeleteBook}
+              onSimulateOverdue={handleSimulateOverdue}
+              onSendManualReminder={handleSendManualReminder}
+              onAdminReturnLoan={handleReturnBook}
+              onUpdateMemberStatus={handleUpdateMemberStatus}
+              onUpdateMemberRole={handleUpdateMemberRole}
+              onGoToAdminLogin={() => navigate('admin-login')}
+            />
+          ))}
       </main>
 
       {/* Quiet Editorial Footer */}
       <footer className="border-t border-stone-200 bg-white mt-auto">
         <div className="max-w-[1360px] mx-auto px-6 py-6 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-stone-500">
           <p>Pustaka Aksara — Perpustakaan Digital &amp; Ruang Baca Daring</p>
-          <div className="flex items-center gap-4">
+          <div className="flex flex-wrap items-center gap-4">
             <button
               type="button"
-              onClick={() => setActiveNav('katalog')}
+              onClick={() => navigate('katalog')}
               className="hover:text-stone-900 transition-colors"
             >
               Katalog
             </button>
             <button
               type="button"
-              onClick={() => setActiveNav('pinjaman')}
+              onClick={() => navigate('pinjaman')}
               className="hover:text-stone-900 transition-colors"
             >
               Rak Pinjaman
             </button>
             <button
               type="button"
-              onClick={() => setActiveNav('notifikasi')}
+              onClick={() => navigate('notifikasi')}
               className="hover:text-stone-900 transition-colors"
             >
               Notifikasi
+            </button>
+            <button
+              type="button"
+              onClick={() => navigate(isAdmin ? 'admin' : 'admin-login')}
+              className="hover:text-stone-900 transition-colors"
+            >
+              Portal Admin
             </button>
           </div>
         </div>
