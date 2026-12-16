@@ -27,8 +27,20 @@ import { COVER_PRESETS } from '../seedBooks';
 import type {
   AccountStatus,
   Book,
+  BookReservation,
+  BookReview,
+  CategoryConfig,
+  FavoriteItem,
   LibraryNotification,
   Loan,
+  ReadingListEntry,
+  ReadingLog,
+  ReportStatus,
+  ReservationStatus,
+  ReviewModerationStatus,
+  ReviewReport,
+  SearchAnalytic,
+  SearchSettings,
   UserProfile,
   UserRole,
 } from '../types';
@@ -39,6 +51,13 @@ import {
   hitungDetailTenggat,
   toMillis,
 } from '../utils/formatters';
+import {
+  AdminFavoritesTab,
+  AdminReadingStatsTab,
+  AdminReservationsTab,
+  AdminReviewsTab,
+  AdminSearchMetaTab,
+} from './AdminPhaseOnePanels';
 
 interface AdminDashboardProps {
   firebaseUser: User | null;
@@ -48,6 +67,15 @@ interface AdminDashboardProps {
   loans: Loan[];
   members: UserProfile[];
   notifications: LibraryNotification[];
+  favorites: FavoriteItem[];
+  reservations: BookReservation[];
+  reviews: BookReview[];
+  reviewReports: ReviewReport[];
+  categories: CategoryConfig[];
+  searchSettings: SearchSettings;
+  searchAnalytics: SearchAnalytic[];
+  readingList: ReadingListEntry[];
+  readingLogs: ReadingLog[];
   onCreateBook: (book: Omit<Book, 'createdAt' | 'updatedAt'>) => Promise<void>;
   onUpdateBook: (book: Book, updates: Partial<Book>) => Promise<void>;
   onUpdateBookCopies: (book: Book, delta: number) => Promise<void>;
@@ -57,6 +85,33 @@ interface AdminDashboardProps {
   onAdminReturnLoan: (loan: Loan) => Promise<void>;
   onUpdateMemberStatus: (member: UserProfile, status: AccountStatus) => Promise<void>;
   onUpdateMemberRole: (member: UserProfile, role: UserRole) => Promise<void>;
+  onUpdateReservation: (
+    reservation: BookReservation,
+    updates: {
+      status: ReservationStatus;
+      queuePosition?: number;
+      pickupDeadline?: string;
+      adminNote?: string;
+    }
+  ) => Promise<void>;
+  onModerateReview: (
+    review: BookReview,
+    status: ReviewModerationStatus,
+    note?: string
+  ) => Promise<void>;
+  onDeleteReview: (review: BookReview) => Promise<void>;
+  onResolveReport: (report: ReviewReport, status: ReportStatus, note?: string) => Promise<void>;
+  onSaveCategory: (cat: {
+    id?: string;
+    name: string;
+    subcategories: string[];
+    description: string;
+  }) => Promise<void>;
+  onDeleteCategory: (catId: string) => Promise<void>;
+  onSaveSearchSettings: (settings: {
+    languages: string[];
+    collectionTypes: string[];
+  }) => Promise<void>;
   onGoToAdminLogin: () => void;
 }
 
@@ -69,7 +124,17 @@ const CATEGORIES = [
   'Sains & Teknologi',
 ];
 
-type AdminTab = 'aktivitas' | 'upload' | 'katalog' | 'anggota' | 'keterlambatan';
+type AdminTab =
+  | 'aktivitas'
+  | 'upload'
+  | 'katalog'
+  | 'anggota'
+  | 'keterlambatan'
+  | 'favorit'
+  | 'reservasi'
+  | 'ulasan'
+  | 'pencarian'
+  | 'statistik';
 
 export function AdminDashboard({
   firebaseUser,
@@ -79,6 +144,15 @@ export function AdminDashboard({
   loans,
   members,
   notifications,
+  favorites,
+  reservations,
+  reviews,
+  reviewReports,
+  categories,
+  searchSettings,
+  searchAnalytics,
+  readingList,
+  readingLogs,
   onCreateBook,
   onUpdateBook,
   onUpdateBookCopies,
@@ -88,6 +162,13 @@ export function AdminDashboard({
   onAdminReturnLoan,
   onUpdateMemberStatus,
   onUpdateMemberRole,
+  onUpdateReservation,
+  onModerateReview,
+  onDeleteReview,
+  onResolveReport,
+  onSaveCategory,
+  onDeleteCategory,
+  onSaveSearchSettings,
   onGoToAdminLogin,
 }: AdminDashboardProps) {
   const [activeTab, setActiveTab] = useState<AdminTab>('aktivitas');
@@ -115,13 +196,36 @@ export function AdminDashboard({
   const [editTitle, setEditTitle] = useState('');
   const [editAuthor, setEditAuthor] = useState('');
   const [editCategory, setEditCategory] = useState(CATEGORIES[0]);
+  const [editSubcategory, setEditSubcategory] = useState('');
   const [editIsbn, setEditIsbn] = useState('');
+  const [editPublisher, setEditPublisher] = useState('');
+  const [editLanguage, setEditLanguage] = useState('');
+  const [editCollectionType, setEditCollectionType] = useState('');
+  const [editClassification, setEditClassification] = useState('');
+  const [editCallNumber, setEditCallNumber] = useState('');
+  const [editSubjects, setEditSubjects] = useState('');
+  const [editKeywords, setEditKeywords] = useState('');
   const [editYear, setEditYear] = useState(2026);
   const [editTotalCopies, setEditTotalCopies] = useState(1);
   const [editSynopsis, setEditSynopsis] = useState('');
   const [editCoverUrl, setEditCoverUrl] = useState(COVER_PRESETS[0].url);
   const [savingEdit, setSavingEdit] = useState(false);
   const [editError, setEditError] = useState<string | null>(null);
+
+  const categoryChoices = useMemo(
+    () => (categories.length > 0 ? categories.map((c) => c.name) : CATEGORIES),
+    [categories]
+  );
+
+  const pendingReservationCount = useMemo(
+    () => reservations.filter((r) => r.status === 'pending').length,
+    [reservations]
+  );
+
+  const openReportCount = useMemo(
+    () => reviewReports.filter((r) => r.status === 'open').length,
+    [reviewReports]
+  );
 
   // Delete confirmation (in-app, no window.confirm)
   const [deleteTarget, setDeleteTarget] = useState<Book | null>(null);
@@ -337,7 +441,15 @@ export function AdminDashboard({
     setEditTitle(book.title);
     setEditAuthor(book.author);
     setEditCategory(book.category);
+    setEditSubcategory(book.subcategory || '');
     setEditIsbn(book.isbn);
+    setEditPublisher(book.publisher || '');
+    setEditLanguage(book.language || '');
+    setEditCollectionType(book.collectionType || '');
+    setEditClassification(book.classification || '');
+    setEditCallNumber(book.callNumber || '');
+    setEditSubjects((book.subjects || []).join(', '));
+    setEditKeywords((book.keywords || []).join(', '));
     setEditYear(book.year);
     setEditTotalCopies(book.totalCopies);
     setEditSynopsis(book.synopsis);
@@ -357,6 +469,17 @@ export function AdminDashboard({
     const nextTotal = Math.max(1, Number(editTotalCopies) || 1);
     const nextAvailable = Math.max(0, Math.min(nextTotal, nextTotal - borrowedOut));
 
+    const parsedSubjects = editSubjects
+      .split(',')
+      .map((s) => s.trim().slice(0, 80))
+      .filter(Boolean)
+      .slice(0, 10);
+    const parsedKeywords = editKeywords
+      .split(',')
+      .map((s) => s.trim().slice(0, 80))
+      .filter(Boolean)
+      .slice(0, 12);
+
     setSavingEdit(true);
     setEditError(null);
     try {
@@ -364,7 +487,15 @@ export function AdminDashboard({
         title: editTitle.trim().slice(0, 200),
         author: editAuthor.trim().slice(0, 120),
         category: editCategory,
+        subcategory: editSubcategory.trim().slice(0, 80),
         isbn: editIsbn.trim().slice(0, 40) || editingBook.isbn,
+        publisher: editPublisher.trim().slice(0, 140),
+        language: editLanguage.trim().slice(0, 60),
+        collectionType: editCollectionType.trim().slice(0, 60),
+        classification: editClassification.trim().slice(0, 60),
+        callNumber: editCallNumber.trim().slice(0, 60),
+        subjects: parsedSubjects,
+        keywords: parsedKeywords,
         year: Math.min(2100, Math.max(1400, Number(editYear) || editingBook.year)),
         totalCopies: nextTotal,
         availableCopies: nextAvailable,
@@ -546,18 +677,23 @@ export function AdminDashboard({
       <div className="flex flex-wrap items-center gap-1 p-1 bg-[#E0F2FE]/80 border border-[#CBE0EE] rounded-lg w-fit">
         {(
           [
-            { id: 'aktivitas', label: 'Ringkasan & Aktivitas' },
+            { id: 'aktivitas', label: 'Ringkasan' },
             { id: 'upload', label: 'Unggah PDF' },
             { id: 'katalog', label: `Katalog (${books.length})` },
             { id: 'anggota', label: `Anggota (${members.length})` },
             { id: 'keterlambatan', label: `Keterlambatan (${overdueCount})` },
+            { id: 'favorit', label: `Favorit (${favorites.length})` },
+            { id: 'reservasi', label: `Reservasi${pendingReservationCount > 0 ? ` (${pendingReservationCount})` : ''}` },
+            { id: 'ulasan', label: `Ulasan${openReportCount > 0 ? ` (${openReportCount} lap.)` : ''}` },
+            { id: 'pencarian', label: 'Pencarian & Metadata' },
+            { id: 'statistik', label: 'Statistik Baca' },
           ] as const
         ).map((tab) => (
           <button
             key={tab.id}
             type="button"
             onClick={() => setActiveTab(tab.id)}
-            className={`px-3.5 py-2 text-xs font-medium rounded-md transition-colors whitespace-nowrap ${
+            className={`px-3 py-2 text-xs font-medium rounded-md transition-colors whitespace-nowrap ${
               activeTab === tab.id
                 ? 'bg-white text-[#0F2740] shadow-xs'
                 : 'text-slate-600 hover:text-[#0F2740]'
@@ -768,7 +904,7 @@ export function AdminDashboard({
                     onChange={(e) => setCategory(e.target.value)}
                     className="w-full px-3.5 py-2.5 text-sm bg-white border border-[#CBE0EE] rounded-lg focus:outline-none focus:border-[#0284C7] focus:ring-2 focus:ring-[#0284C7]/15"
                   >
-                    {CATEGORIES.map((c) => (
+                    {categoryChoices.map((c) => (
                       <option key={c} value={c}>
                         {c}
                       </option>
@@ -1348,6 +1484,45 @@ export function AdminDashboard({
         </div>
       )}
 
+      {/* PHASE 1 ADMIN TABS */}
+      {activeTab === 'favorit' && (
+        <AdminFavoritesTab books={books} favorites={favorites} />
+      )}
+      {activeTab === 'reservasi' && (
+        <AdminReservationsTab
+          reservations={reservations}
+          onUpdateReservation={onUpdateReservation}
+        />
+      )}
+      {activeTab === 'ulasan' && (
+        <AdminReviewsTab
+          reviews={reviews}
+          reports={reviewReports}
+          onModerateReview={onModerateReview}
+          onDeleteReview={onDeleteReview}
+          onResolveReport={onResolveReport}
+        />
+      )}
+      {activeTab === 'pencarian' && (
+        <AdminSearchMetaTab
+          books={books}
+          categories={categories}
+          searchSettings={searchSettings}
+          searchAnalytics={searchAnalytics}
+          onSaveCategory={onSaveCategory}
+          onDeleteCategory={onDeleteCategory}
+          onSaveSearchSettings={onSaveSearchSettings}
+          onEditBook={(book) => openEditBook(book)}
+        />
+      )}
+      {activeTab === 'statistik' && (
+        <AdminReadingStatsTab
+          books={books}
+          readingList={readingList}
+          readingLogs={readingLogs}
+        />
+      )}
+
       {/* Edit Book Modal */}
       {editingBook && (
         <div
@@ -1411,7 +1586,7 @@ export function AdminDashboard({
                     onChange={(e) => setEditCategory(e.target.value)}
                     className="w-full px-3.5 py-2 text-sm bg-white border border-[#CBE0EE] rounded-lg focus:outline-none focus:border-[#0284C7]"
                   >
-                    {CATEGORIES.map((c) => (
+                    {categoryChoices.map((c) => (
                       <option key={c} value={c}>
                         {c}
                       </option>
@@ -1483,6 +1658,116 @@ export function AdminDashboard({
                       </button>
                     ))}
                   </div>
+                </div>
+                <div className="space-y-1.5">
+                  <label htmlFor="edit-subcategory" className="block text-xs font-medium text-[#0F2740]">
+                    Subkategori
+                  </label>
+                  <input
+                    id="edit-subcategory"
+                    type="text"
+                    maxLength={80}
+                    value={editSubcategory}
+                    onChange={(e) => setEditSubcategory(e.target.value)}
+                    placeholder="Contoh: Arsitektur Tropis"
+                    className="w-full px-3.5 py-2 text-sm bg-white border border-[#CBE0EE] rounded-lg focus:outline-none focus:border-[#0284C7]"
+                  />
+                </div>
+                <div className="space-y-1.5">
+                  <label htmlFor="edit-publisher" className="block text-xs font-medium text-[#0F2740]">
+                    Penerbit
+                  </label>
+                  <input
+                    id="edit-publisher"
+                    type="text"
+                    maxLength={140}
+                    value={editPublisher}
+                    onChange={(e) => setEditPublisher(e.target.value)}
+                    placeholder="Nama penerbit"
+                    className="w-full px-3.5 py-2 text-sm bg-white border border-[#CBE0EE] rounded-lg focus:outline-none focus:border-[#0284C7]"
+                  />
+                </div>
+                <div className="space-y-1.5">
+                  <label htmlFor="edit-language" className="block text-xs font-medium text-[#0F2740]">
+                    Bahasa
+                  </label>
+                  <input
+                    id="edit-language"
+                    type="text"
+                    maxLength={60}
+                    value={editLanguage}
+                    onChange={(e) => setEditLanguage(e.target.value)}
+                    placeholder="Bahasa Indonesia / English"
+                    className="w-full px-3.5 py-2 text-sm bg-white border border-[#CBE0EE] rounded-lg focus:outline-none focus:border-[#0284C7]"
+                  />
+                </div>
+                <div className="space-y-1.5">
+                  <label htmlFor="edit-collection-type" className="block text-xs font-medium text-[#0F2740]">
+                    Jenis Koleksi
+                  </label>
+                  <input
+                    id="edit-collection-type"
+                    type="text"
+                    maxLength={60}
+                    value={editCollectionType}
+                    onChange={(e) => setEditCollectionType(e.target.value)}
+                    placeholder="Monograf / Buku Ajar / Referensi"
+                    className="w-full px-3.5 py-2 text-sm bg-white border border-[#CBE0EE] rounded-lg focus:outline-none focus:border-[#0284C7]"
+                  />
+                </div>
+                <div className="space-y-1.5">
+                  <label htmlFor="edit-classification" className="block text-xs font-medium text-[#0F2740]">
+                    Klasifikasi (DDC)
+                  </label>
+                  <input
+                    id="edit-classification"
+                    type="text"
+                    maxLength={60}
+                    value={editClassification}
+                    onChange={(e) => setEditClassification(e.target.value)}
+                    placeholder="Contoh: 005.73"
+                    className="w-full px-3.5 py-2 text-sm font-mono bg-white border border-[#CBE0EE] rounded-lg focus:outline-none focus:border-[#0284C7]"
+                  />
+                </div>
+                <div className="space-y-1.5">
+                  <label htmlFor="edit-callnumber" className="block text-xs font-medium text-[#0F2740]">
+                    Nomor Panggil
+                  </label>
+                  <input
+                    id="edit-callnumber"
+                    type="text"
+                    maxLength={60}
+                    value={editCallNumber}
+                    onChange={(e) => setEditCallNumber(e.target.value)}
+                    placeholder="Contoh: 005.73 WIJ s"
+                    className="w-full px-3.5 py-2 text-sm font-mono bg-white border border-[#CBE0EE] rounded-lg focus:outline-none focus:border-[#0284C7]"
+                  />
+                </div>
+                <div className="sm:col-span-2 space-y-1.5">
+                  <label htmlFor="edit-subjects" className="block text-xs font-medium text-[#0F2740]">
+                    Subjek (pisahkan koma, maks 10)
+                  </label>
+                  <input
+                    id="edit-subjects"
+                    type="text"
+                    value={editSubjects}
+                    onChange={(e) => setEditSubjects(e.target.value)}
+                    placeholder="Teori Graf, Struktur Data"
+                    className="w-full px-3.5 py-2 text-sm bg-white border border-[#CBE0EE] rounded-lg focus:outline-none focus:border-[#0284C7]"
+                  />
+                </div>
+                <div className="sm:col-span-2 space-y-1.5">
+                  <label htmlFor="edit-keywords" className="block text-xs font-medium text-[#0F2740]">
+                    Kata Kunci (pisahkan koma, maks 12)
+                  </label>
+                  <input
+                    id="edit-keywords"
+                    type="text"
+                    value={editKeywords}
+                    onChange={(e) => setEditKeywords(e.target.value)}
+                    placeholder="algoritma, graf, komputer"
+                    className="w-full px-3.5 py-2 text-sm bg-white border border-[#CBE0EE] rounded-lg focus:outline-none focus:border-[#0284C7]"
+                  />
                 </div>
                 <div className="sm:col-span-2 space-y-1.5">
                   <label htmlFor="edit-synopsis" className="block text-xs font-medium text-[#0F2740]">

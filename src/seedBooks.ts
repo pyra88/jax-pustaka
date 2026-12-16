@@ -1,4 +1,4 @@
-import type { Book } from './types';
+import type { Book, CategoryConfig, SearchSettings } from './types';
 
 export const HERO_LIBRARY_IMAGE = '/src/assets/images/hero_library_reading_1795677958344.jpg';
 
@@ -21,13 +21,66 @@ export const COVER_PRESETS = [
   },
 ];
 
+export const DEFAULT_CATEGORIES: CategoryConfig[] = [
+  {
+    id: 'cat_filsafat_budaya',
+    name: 'Filsafat & Budaya',
+    subcategories: ['Pemikiran Nusantara', 'Sejarah Literasi', 'Etika Sosial'],
+    description: 'Kajian filsafat, sejarah kebudayaan, dan tradisi intelektual.',
+  },
+  {
+    id: 'cat_ilmu_komputer',
+    name: 'Ilmu Komputer',
+    subcategories: ['Algoritma & Struktur Data', 'Sistem Informasi', 'Rekayasa Perangkat Lunak'],
+    description: 'Buku ajar dan referensi komputasi serta pemodelan data.',
+  },
+  {
+    id: 'cat_arsitektur_desain',
+    name: 'Arsitektur & Desain',
+    subcategories: ['Arsitektur Tropis', 'Desain Ruang Publik', 'Material Berkelanjutan'],
+    description: 'Monograf arsitektur khatulistiwa, lanskap, dan desain interior.',
+  },
+  {
+    id: 'cat_ekologi_ekonomi',
+    name: 'Ekologi & Ekonomi',
+    subcategories: ['Ekonomi Sirkular', 'Konservasi Pesisir', 'Pembiayaan Hijau'],
+    description: 'Studi keberlanjutan, perubahan iklim, dan tata kelola sumber daya.',
+  },
+  {
+    id: 'cat_sastra_sejarah',
+    name: 'Sastra & Sejarah',
+    subcategories: ['Sastra Indonesia', 'Arsip Sejarah', 'Biografi'],
+    description: 'Karya sastra klasik, modern, dan dokumentasi sejarah.',
+  },
+  {
+    id: 'cat_sains_teknologi',
+    name: 'Sains & Teknologi',
+    subcategories: ['Fisika Terapan', 'Energi Terbarukan', 'Statistika'],
+    description: 'Referensi ilmiah dasar dan terapan.',
+  },
+];
+
+export const DEFAULT_SEARCH_SETTINGS: SearchSettings = {
+  id: 'config',
+  languages: ['Bahasa Indonesia', 'English', 'Bilingual (ID/EN)'],
+  collectionTypes: ['Monograf', 'Buku Ajar', 'Referensi', 'Jurnal', 'Arsip Digital'],
+};
+
 export const SEED_BOOKS: Book[] = [
   {
     id: 'book_filosofi_nusantara',
     title: 'Jejak Pemikiran Nusantara',
     author: 'Dr. Ratna Sari Dewi',
     category: 'Filsafat & Budaya',
+    subcategory: 'Pemikiran Nusantara',
     isbn: '978-602-8412-10-4',
+    publisher: 'Penerbit Tatang Press',
+    language: 'Bahasa Indonesia',
+    collectionType: 'Monograf',
+    classification: '181.19',
+    callNumber: '181.19 DEW j',
+    subjects: ['Filsafat Indonesia', 'Literasi Maritim', 'Etika Gotong Royong'],
+    keywords: ['nusantara', 'naskah kuno', 'budaya', 'filsafat', 'gotong royong'],
     year: 2025,
     pageCount: 6,
     synopsis:
@@ -46,7 +99,15 @@ export const SEED_BOOKS: Book[] = [
     title: 'Struktur Data & Algoritma Graf Modern',
     author: 'Prof. Hendra Wijaya',
     category: 'Ilmu Komputer',
+    subcategory: 'Algoritma & Struktur Data',
     isbn: '978-602-8412-24-1',
+    publisher: 'Pustaka Informatika',
+    language: 'Bahasa Indonesia',
+    collectionType: 'Buku Ajar',
+    classification: '005.73',
+    callNumber: '005.73 WIJ s',
+    subjects: ['Teori Graf', 'Struktur Data', 'Pengindeksan Pencarian'],
+    keywords: ['algoritma', 'graf', 'bipartit', 'komputer', 'heuristik', 'index'],
     year: 2026,
     pageCount: 6,
     synopsis:
@@ -65,7 +126,15 @@ export const SEED_BOOKS: Book[] = [
     title: 'Arsitektur Tropis Kontemporer',
     author: 'Ir. Bagus Pratama',
     category: 'Arsitektur & Desain',
+    subcategory: 'Arsitektur Tropis',
     isbn: '978-602-8412-38-8',
+    publisher: 'Balai Desain Khatulistiwa',
+    language: 'Bahasa Indonesia',
+    collectionType: 'Referensi',
+    classification: '720.9598',
+    callNumber: '720.95 PRA a',
+    subjects: ['Arsitektur Tropis', 'Ruang Baca Publik', 'Ventilasi Alami'],
+    keywords: ['arsitektur', 'tropis', 'kayu', 'khatulistiwa', 'desain', 'bangunan'],
     year: 2025,
     pageCount: 6,
     synopsis:
@@ -84,7 +153,15 @@ export const SEED_BOOKS: Book[] = [
     title: 'Ekonomi Sirkular & Ekosistem Pesisir',
     author: 'Nadia Kusuma, M.Sc.',
     category: 'Ekologi & Ekonomi',
+    subcategory: 'Ekonomi Sirkular',
     isbn: '978-602-8412-52-4',
+    publisher: 'Lembaga Kajian Bahari',
+    language: 'Bahasa Indonesia',
+    collectionType: 'Monograf',
+    classification: '338.927',
+    callNumber: '338.92 KUS e',
+    subjects: ['Ekonomi Sirkular', 'Karbon Biru', 'Ekosistem Mangrove'],
+    keywords: ['ekologi', 'mangrove', 'karbon biru', 'pesisir', 'hijau', 'iklim'],
     year: 2026,
     pageCount: 6,
     synopsis:

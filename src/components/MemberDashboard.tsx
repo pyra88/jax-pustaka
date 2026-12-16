@@ -2,9 +2,12 @@ import { useMemo } from 'react';
 import {
   AlertTriangle,
   ArrowRight,
+  BarChart3,
   Bell,
   BookOpen,
+  CalendarClock,
   Clock,
+  Heart,
   Mail,
   RotateCcw,
   UserCircle,
@@ -20,10 +23,15 @@ interface MemberDashboardProps {
   books: Book[];
   loans: Loan[];
   notifications: LibraryNotification[];
+  favoriteCount: number;
+  activeReservationCount: number;
+  completedReadingCount: number;
   nowMs: number;
   onOpenReader: (loan: Loan) => void;
   onReturnBook: (loan: Loan) => Promise<void>;
-  onNavigate: (section: 'katalog' | 'pinjaman' | 'notifikasi' | 'profil') => void;
+  onNavigate: (
+    section: 'katalog' | 'pinjaman' | 'notifikasi' | 'profil' | 'favorit' | 'reservasi' | 'statistik'
+  ) => void;
   onResendVerification: () => Promise<void>;
 }
 
@@ -33,6 +41,9 @@ export function MemberDashboard({
   books,
   loans,
   notifications,
+  favoriteCount,
+  activeReservationCount,
+  completedReadingCount,
   nowMs,
   onOpenReader,
   onReturnBook,
@@ -157,6 +168,60 @@ export function MemberDashboard({
             {unreadNotifs.length}
           </p>
         </div>
+      </div>
+
+      {/* Quick Access Modules (Phase 1) */}
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+        <button
+          type="button"
+          onClick={() => onNavigate('favorit')}
+          className="bg-white border border-[#DCE7EE] hover:border-[#0284C7] rounded-xl p-4 flex items-center justify-between gap-3 text-left transition-colors"
+        >
+          <div className="flex items-center gap-3">
+            <Heart className="w-5 h-5 text-[#B91C1C] shrink-0" />
+            <div>
+              <p className="text-sm font-semibold text-[#0F2740]">Koleksi Favorit</p>
+              <p className="text-xs font-mono tabular-nums text-slate-500">
+                {favoriteCount} buku tersimpan
+              </p>
+            </div>
+          </div>
+          <ArrowRight className="w-4 h-4 text-slate-400 shrink-0" />
+        </button>
+
+        <button
+          type="button"
+          onClick={() => onNavigate('reservasi')}
+          className="bg-white border border-[#DCE7EE] hover:border-[#0284C7] rounded-xl p-4 flex items-center justify-between gap-3 text-left transition-colors"
+        >
+          <div className="flex items-center gap-3">
+            <CalendarClock className="w-5 h-5 text-[#0284C7] shrink-0" />
+            <div>
+              <p className="text-sm font-semibold text-[#0F2740]">Reservasi Buku</p>
+              <p className="text-xs font-mono tabular-nums text-slate-500">
+                {activeReservationCount} permintaan aktif
+              </p>
+            </div>
+          </div>
+          <ArrowRight className="w-4 h-4 text-slate-400 shrink-0" />
+        </button>
+
+        <button
+          type="button"
+          onClick={() => onNavigate('statistik')}
+          className="bg-white border border-[#DCE7EE] hover:border-[#0284C7] rounded-xl p-4 flex items-center justify-between gap-3 text-left transition-colors"
+        >
+          <div className="flex items-center gap-3">
+            <BarChart3 className="w-5 h-5 text-emerald-700 shrink-0" />
+            <div>
+              <p className="text-sm font-semibold text-[#0F2740]">Statistik Membaca</p>
+              <p className="text-xs font-mono tabular-nums text-slate-500">
+                {completedReadingCount} selesai dibaca
+              </p>
+            </div>
+          </div>
+          <ArrowRight className="w-4 h-4 text-slate-400 shrink-0" />
+        </button>
       </div>
 
       {/* Main Asymmetric Split */}

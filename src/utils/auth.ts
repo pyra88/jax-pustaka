@@ -61,6 +61,9 @@ export function mapAuthError(error: unknown): string {
 export const NAV_PATHS: Record<NavSection, string> = {
   katalog: '/',
   dashboard: '/dashboard',
+  favorit: '/favorit',
+  reservasi: '/reservasi',
+  statistik: '/statistik',
   pinjaman: '/pinjaman',
   notifikasi: '/notifikasi',
   profil: '/profil',
@@ -75,6 +78,15 @@ export function getNavFromPath(pathname: string): NavSection {
   switch (clean) {
     case '/dashboard':
       return 'dashboard';
+    case '/favorit':
+    case '/favorites':
+      return 'favorit';
+    case '/reservasi':
+    case '/reservations':
+      return 'reservasi';
+    case '/statistik':
+    case '/stats':
+      return 'statistik';
     case '/pinjaman':
     case '/loans':
       return 'pinjaman';

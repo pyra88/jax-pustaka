@@ -5,170 +5,56 @@
       "description": "Registered library member or administrator profile.",
       "type": "object",
       "properties": {
-        "uid": {
-          "type": "string",
-          "description": "Firebase Auth UID",
-          "minLength": 1,
-          "maxLength": 128,
-          "pattern": "^[a-zA-Z0-9_\\-]+$"
-        },
-        "email": {
-          "type": "string",
-          "format": "email",
-          "description": "User email address",
-          "minLength": 3,
-          "maxLength": 180
-        },
-        "displayName": {
-          "type": "string",
-          "description": "User full name",
-          "minLength": 1,
-          "maxLength": 120
-        },
-        "role": {
-          "type": "string",
-          "enum": ["admin", "member"],
-          "description": "Access control role"
-        },
-        "status": {
-          "type": "string",
-          "enum": ["active", "suspended"],
-          "description": "Account status managed by administrator"
-        },
-        "phone": {
-          "type": "string",
-          "description": "Optional phone number",
-          "maxLength": 40
-        },
-        "institution": {
-          "type": "string",
-          "description": "Optional school/university/organization",
-          "maxLength": 120
-        },
-        "bio": {
-          "type": "string",
-          "description": "Optional short reader biography",
-          "maxLength": 400
-        },
-        "lastLoginAt": {
-          "type": "string",
-          "format": "date-time"
-        },
-        "createdAt": {
-          "type": "string",
-          "format": "date-time"
-        },
-        "updatedAt": {
-          "type": "string",
-          "format": "date-time"
-        }
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "email": { "type": "string", "format": "email", "minLength": 3, "maxLength": 180 },
+        "displayName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "role": { "type": "string", "enum": ["admin", "member"] },
+        "status": { "type": "string", "enum": ["active", "suspended"] },
+        "phone": { "type": "string", "maxLength": 40 },
+        "institution": { "type": "string", "maxLength": 120 },
+        "bio": { "type": "string", "maxLength": 400 },
+        "lastLoginAt": { "type": "string", "format": "date-time" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
       },
       "required": ["uid", "email", "displayName", "role", "createdAt", "updatedAt"]
     },
     "Book": {
       "title": "Book",
-      "description": "Digital book catalog entry backed by an uploaded PDF.",
+      "description": "Digital book catalog entry backed by an uploaded PDF with extended bibliographic metadata.",
       "type": "object",
       "properties": {
-        "id": {
-          "type": "string",
-          "minLength": 1,
-          "maxLength": 128,
-          "pattern": "^[a-zA-Z0-9_\\-]+$"
-        },
-        "title": {
-          "type": "string",
-          "minLength": 1,
-          "maxLength": 200
-        },
-        "author": {
-          "type": "string",
-          "minLength": 1,
-          "maxLength": 120
-        },
-        "category": {
-          "type": "string",
-          "minLength": 1,
-          "maxLength": 80
-        },
-        "isbn": {
-          "type": "string",
-          "minLength": 1,
-          "maxLength": 40
-        },
-        "year": {
-          "type": "integer"
-        },
-        "pageCount": {
-          "type": "integer"
-        },
-        "synopsis": {
-          "type": "string",
-          "minLength": 1,
-          "maxLength": 1500
-        },
-        "coverUrl": {
-          "type": "string",
-          "minLength": 1,
-          "maxLength": 500
-        },
-        "pdfFileId": {
-          "type": "string",
-          "minLength": 1,
-          "maxLength": 160,
-          "pattern": "^[a-zA-Z0-9_.\\-]+\\.pdf$"
-        },
-        "pdfFileName": {
-          "type": "string",
-          "minLength": 1,
-          "maxLength": 200
-        },
-        "fileSizeBytes": {
-          "type": "integer"
-        },
-        "totalCopies": {
-          "type": "integer"
-        },
-        "availableCopies": {
-          "type": "integer"
-        },
-        "isSeeded": {
-          "type": "boolean"
-        },
-        "uploadedBy": {
-          "type": "string",
-          "minLength": 1,
-          "maxLength": 128,
-          "pattern": "^[a-zA-Z0-9_\\-]+$"
-        },
-        "createdAt": {
-          "type": "string",
-          "format": "date-time"
-        },
-        "updatedAt": {
-          "type": "string",
-          "format": "date-time"
-        }
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "title": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "author": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "category": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "subcategory": { "type": "string", "maxLength": 80 },
+        "isbn": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "publisher": { "type": "string", "maxLength": 140 },
+        "language": { "type": "string", "maxLength": 60 },
+        "collectionType": { "type": "string", "maxLength": 60 },
+        "classification": { "type": "string", "maxLength": 60 },
+        "callNumber": { "type": "string", "maxLength": 60 },
+        "subjects": { "type": "array", "description": "Up to 10 subject headings" },
+        "keywords": { "type": "array", "description": "Up to 12 search keywords" },
+        "year": { "type": "integer" },
+        "pageCount": { "type": "integer" },
+        "synopsis": { "type": "string", "minLength": 1, "maxLength": 1500 },
+        "coverUrl": { "type": "string", "minLength": 1, "maxLength": 500 },
+        "pdfFileId": { "type": "string", "minLength": 1, "maxLength": 160, "pattern": "^[a-zA-Z0-9_.\\-]+\\.pdf$" },
+        "pdfFileName": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "fileSizeBytes": { "type": "integer" },
+        "totalCopies": { "type": "integer" },
+        "availableCopies": { "type": "integer" },
+        "isSeeded": { "type": "boolean" },
+        "uploadedBy": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
       },
       "required": [
-        "id",
-        "title",
-        "author",
-        "category",
-        "isbn",
-        "year",
-        "pageCount",
-        "synopsis",
-        "coverUrl",
-        "pdfFileId",
-        "pdfFileName",
-        "fileSizeBytes",
-        "totalCopies",
-        "availableCopies",
-        "isSeeded",
-        "uploadedBy",
-        "createdAt",
-        "updatedAt"
+        "id", "title", "author", "category", "isbn", "year", "pageCount",
+        "synopsis", "coverUrl", "pdfFileId", "pdfFileName", "fileSizeBytes",
+        "totalCopies", "availableCopies", "isSeeded", "uploadedBy", "createdAt", "updatedAt"
       ]
     },
     "Loan": {
@@ -176,191 +62,234 @@
       "description": "Online book borrowing record with due date and reading progress.",
       "type": "object",
       "properties": {
-        "id": {
-          "type": "string",
-          "minLength": 1,
-          "maxLength": 128,
-          "pattern": "^[a-zA-Z0-9_\\-]+$"
-        },
-        "bookId": {
-          "type": "string",
-          "minLength": 1,
-          "maxLength": 128,
-          "pattern": "^[a-zA-Z0-9_\\-]+$"
-        },
-        "bookTitle": {
-          "type": "string",
-          "minLength": 1,
-          "maxLength": 200
-        },
-        "bookAuthor": {
-          "type": "string",
-          "minLength": 1,
-          "maxLength": 120
-        },
-        "bookCoverUrl": {
-          "type": "string",
-          "minLength": 1,
-          "maxLength": 500
-        },
-        "pdfFileId": {
-          "type": "string",
-          "minLength": 1,
-          "maxLength": 160,
-          "pattern": "^[a-zA-Z0-9_.\\-]+\\.pdf$"
-        },
-        "userId": {
-          "type": "string",
-          "minLength": 1,
-          "maxLength": 128,
-          "pattern": "^[a-zA-Z0-9_\\-]+$"
-        },
-        "userName": {
-          "type": "string",
-          "minLength": 1,
-          "maxLength": 120
-        },
-        "userEmail": {
-          "type": "string",
-          "format": "email",
-          "minLength": 3,
-          "maxLength": 180
-        },
-        "status": {
-          "type": "string",
-          "enum": ["active", "overdue", "returned"]
-        },
-        "lastReadPage": {
-          "type": "integer"
-        },
-        "borrowedAt": {
-          "type": "string",
-          "format": "date-time"
-        },
-        "dueAt": {
-          "type": "string",
-          "format": "date-time"
-        },
-        "returnedAt": {
-          "type": "string",
-          "format": "date-time"
-        },
-        "lastNotifiedAt": {
-          "type": "string",
-          "format": "date-time"
-        },
-        "updatedAt": {
-          "type": "string",
-          "format": "date-time"
-        }
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "bookId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "bookTitle": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "bookAuthor": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "bookCoverUrl": { "type": "string", "minLength": 1, "maxLength": 500 },
+        "pdfFileId": { "type": "string", "minLength": 1, "maxLength": 160, "pattern": "^[a-zA-Z0-9_.\\-]+\\.pdf$" },
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "userName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "userEmail": { "type": "string", "format": "email", "minLength": 3, "maxLength": 180 },
+        "status": { "type": "string", "enum": ["active", "overdue", "returned"] },
+        "lastReadPage": { "type": "integer" },
+        "borrowedAt": { "type": "string", "format": "date-time" },
+        "dueAt": { "type": "string", "format": "date-time" },
+        "returnedAt": { "type": "string", "format": "date-time" },
+        "lastNotifiedAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
       },
       "required": [
-        "id",
-        "bookId",
-        "bookTitle",
-        "bookAuthor",
-        "bookCoverUrl",
-        "pdfFileId",
-        "userId",
-        "userName",
-        "userEmail",
-        "status",
-        "lastReadPage",
-        "borrowedAt",
-        "dueAt",
-        "updatedAt"
+        "id", "bookId", "bookTitle", "bookAuthor", "bookCoverUrl", "pdfFileId",
+        "userId", "userName", "userEmail", "status", "lastReadPage", "borrowedAt", "dueAt", "updatedAt"
       ]
     },
     "Notification": {
       "title": "Notification",
-      "description": "Automatic overdue or reminder notification for a borrower.",
+      "description": "Automatic overdue, reminder, or reservation status notification for a member.",
       "type": "object",
       "properties": {
-        "id": {
-          "type": "string",
-          "minLength": 1,
-          "maxLength": 128,
-          "pattern": "^[a-zA-Z0-9_\\-]+$"
-        },
-        "userId": {
-          "type": "string",
-          "minLength": 1,
-          "maxLength": 128,
-          "pattern": "^[a-zA-Z0-9_\\-]+$"
-        },
-        "userEmail": {
-          "type": "string",
-          "format": "email",
-          "minLength": 3,
-          "maxLength": 180
-        },
-        "userName": {
-          "type": "string",
-          "minLength": 1,
-          "maxLength": 120
-        },
-        "loanId": {
-          "type": "string",
-          "minLength": 1,
-          "maxLength": 128,
-          "pattern": "^[a-zA-Z0-9_\\-]+$"
-        },
-        "bookId": {
-          "type": "string",
-          "minLength": 1,
-          "maxLength": 128,
-          "pattern": "^[a-zA-Z0-9_\\-]+$"
-        },
-        "bookTitle": {
-          "type": "string",
-          "minLength": 1,
-          "maxLength": 200
-        },
-        "type": {
-          "type": "string",
-          "enum": ["overdue_auto", "due_soon", "admin_reminder"]
-        },
-        "title": {
-          "type": "string",
-          "minLength": 1,
-          "maxLength": 160
-        },
-        "message": {
-          "type": "string",
-          "minLength": 1,
-          "maxLength": 600
-        },
-        "overdueDays": {
-          "type": "integer"
-        },
-        "isRead": {
-          "type": "boolean"
-        },
-        "createdAt": {
-          "type": "string",
-          "format": "date-time"
-        },
-        "updatedAt": {
-          "type": "string",
-          "format": "date-time"
-        }
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "userEmail": { "type": "string", "format": "email", "minLength": 3, "maxLength": 180 },
+        "userName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "loanId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "reservationId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "bookId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "bookTitle": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "type": { "type": "string", "enum": ["overdue_auto", "due_soon", "admin_reminder", "reservation_update"] },
+        "title": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "message": { "type": "string", "minLength": 1, "maxLength": 600 },
+        "overdueDays": { "type": "integer" },
+        "isRead": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
       },
       "required": [
-        "id",
-        "userId",
-        "userEmail",
-        "userName",
-        "loanId",
-        "bookId",
-        "bookTitle",
-        "type",
-        "title",
-        "message",
-        "overdueDays",
-        "isRead",
-        "createdAt",
-        "updatedAt"
+        "id", "userId", "userEmail", "userName", "bookId", "bookTitle",
+        "type", "title", "message", "overdueDays", "isRead", "createdAt", "updatedAt"
       ]
+    },
+    "Favorite": {
+      "title": "Favorite",
+      "description": "Personal saved favorite book per member UID.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "bookId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "bookTitle": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "bookAuthor": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "bookCategory": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "bookCoverUrl": { "type": "string", "minLength": 1, "maxLength": 500 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "userId", "bookId", "bookTitle", "bookAuthor", "bookCategory", "bookCoverUrl", "createdAt"]
+    },
+    "Reservation": {
+      "title": "Reservation",
+      "description": "Book reservation and queue workflow managed by members and admins.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "bookId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "bookTitle": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "bookAuthor": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "bookCoverUrl": { "type": "string", "minLength": 1, "maxLength": 500 },
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "userName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "userEmail": { "type": "string", "format": "email", "minLength": 3, "maxLength": 180 },
+        "status": {
+          "type": "string",
+          "enum": ["pending", "approved", "queued", "ready", "rejected", "expired", "cancelled"]
+        },
+        "queuePosition": { "type": "integer" },
+        "pickupDeadline": { "type": "string", "format": "date-time" },
+        "notes": { "type": "string", "maxLength": 400 },
+        "adminNote": { "type": "string", "maxLength": 400 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "id", "bookId", "bookTitle", "bookAuthor", "bookCoverUrl",
+        "userId", "userName", "userEmail", "status", "createdAt", "updatedAt"
+      ]
+    },
+    "Review": {
+      "title": "Review",
+      "description": "Book review and 1-5 star rating, one active review per member per book.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "bookId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "bookTitle": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "userName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "rating": { "type": "integer" },
+        "comment": { "type": "string", "minLength": 1, "maxLength": 1200 },
+        "moderationStatus": { "type": "string", "enum": ["approved", "hidden", "pending"] },
+        "moderationNote": { "type": "string", "maxLength": 300 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "bookId", "bookTitle", "userId", "userName", "rating", "comment", "moderationStatus", "createdAt", "updatedAt"]
+    },
+    "ReviewReport": {
+      "title": "ReviewReport",
+      "description": "Member report flagging a book review for administrator moderation.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "reviewId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "bookId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "bookTitle": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "reporterId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "reporterName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "reason": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "details": { "type": "string", "maxLength": 400 },
+        "status": { "type": "string", "enum": ["open", "resolved", "dismissed"] },
+        "adminNote": { "type": "string", "maxLength": 300 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "reviewId", "bookId", "bookTitle", "reporterId", "reporterName", "reason", "status", "createdAt", "updatedAt"]
+    },
+    "CategoryConfig": {
+      "title": "CategoryConfig",
+      "description": "Library category and subcategory taxonomy managed by admins.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "subcategories": { "type": "array", "description": "Up to 20 subcategory names" },
+        "description": { "type": "string", "maxLength": 300 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "name", "subcategories", "createdAt", "updatedAt"]
+    },
+    "SearchSettings": {
+      "title": "SearchSettings",
+      "description": "Configurable search filter choices (languages and collection types).",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "languages": { "type": "array", "description": "Up to 20 language choices" },
+        "collectionTypes": { "type": "array", "description": "Up to 20 collection type choices" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "languages", "collectionTypes", "updatedAt"]
+    },
+    "SearchHistoryEntry": {
+      "title": "SearchHistoryEntry",
+      "description": "Personal search query history stored per member UID.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "queryText": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "filtersSummary": { "type": "string", "maxLength": 240 },
+        "resultCount": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "userId", "queryText", "resultCount", "createdAt"]
+    },
+    "SearchAnalytic": {
+      "title": "SearchAnalytic",
+      "description": "Anonymous aggregated keyword and zero-result search counter.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "term": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "searchCount": { "type": "integer" },
+        "zeroResultCount": { "type": "integer" },
+        "lastResultCount": { "type": "integer" },
+        "lastSearchedAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "term", "searchCount", "zeroResultCount", "lastResultCount", "lastSearchedAt", "updatedAt"]
+    },
+    "ReadingListEntry": {
+      "title": "ReadingListEntry",
+      "description": "Member reading shelf status (want_to_read, reading, completed) and progress totals.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "bookId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "bookTitle": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "bookAuthor": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "bookCategory": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "status": { "type": "string", "enum": ["want_to_read", "reading", "completed"] },
+        "pagesRead": { "type": "integer" },
+        "totalPages": { "type": "integer" },
+        "minutesSpent": { "type": "integer" },
+        "completedAt": { "type": "string", "format": "date-time" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "id", "userId", "bookId", "bookTitle", "bookAuthor", "bookCategory",
+        "status", "pagesRead", "totalPages", "minutesSpent", "createdAt", "updatedAt"
+      ]
+    },
+    "ReadingLog": {
+      "title": "ReadingLog",
+      "description": "Dated reading session log entry without member PII for personal stats and anonymous admin aggregation.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "bookId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "bookTitle": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "bookCategory": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "pagesRead": { "type": "integer" },
+        "minutesSpent": { "type": "integer" },
+        "activityDate": { "type": "string", "minLength": 10, "maxLength": 10, "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$" },
+        "note": { "type": "string", "maxLength": 240 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "userId", "bookId", "bookTitle", "bookCategory", "pagesRead", "minutesSpent", "activityDate", "createdAt"]
     }
   },
   "firestore": {
@@ -370,7 +299,7 @@
     },
     "/books/{bookId}": {
       "schema": { "$ref": "#/entities/Book" },
-      "description": "Digital library book catalog entries."
+      "description": "Digital library book catalog entries with extended metadata."
     },
     "/loans/{loanId}": {
       "schema": { "$ref": "#/entities/Loan" },
@@ -378,7 +307,47 @@
     },
     "/notifications/{notificationId}": {
       "schema": { "$ref": "#/entities/Notification" },
-      "description": "Automated overdue and reminder notifications."
+      "description": "Automated overdue, reminder, and reservation status notifications."
+    },
+    "/favorites/{favId}": {
+      "schema": { "$ref": "#/entities/Favorite" },
+      "description": "Personal favorite books per member UID (owner write-only; admin read-only aggregate)."
+    },
+    "/reservations/{reservationId}": {
+      "schema": { "$ref": "#/entities/Reservation" },
+      "description": "Book reservation requests and queue management."
+    },
+    "/reviews/{reviewId}": {
+      "schema": { "$ref": "#/entities/Review" },
+      "description": "Book reviews and 1-5 ratings (one active per member per book)."
+    },
+    "/reviewReports/{reportId}": {
+      "schema": { "$ref": "#/entities/ReviewReport" },
+      "description": "Reports submitted by members against inappropriate reviews."
+    },
+    "/categories/{categoryId}": {
+      "schema": { "$ref": "#/entities/CategoryConfig" },
+      "description": "Admin-managed categories and subcategories."
+    },
+    "/searchSettings/{settingId}": {
+      "schema": { "$ref": "#/entities/SearchSettings" },
+      "description": "Admin-managed search filter options."
+    },
+    "/searchHistory/{historyId}": {
+      "schema": { "$ref": "#/entities/SearchHistoryEntry" },
+      "description": "Private personal search history isolated by member UID."
+    },
+    "/searchAnalytics/{termId}": {
+      "schema": { "$ref": "#/entities/SearchAnalytic" },
+      "description": "Anonymous aggregated keyword and zero-result search counts."
+    },
+    "/readingList/{entryId}": {
+      "schema": { "$ref": "#/entities/ReadingListEntry" },
+      "description": "Member reading shelf entries (want to read, reading, completed)."
+    },
+    "/readingLogs/{logId}": {
+      "schema": { "$ref": "#/entities/ReadingLog" },
+      "description": "Dated reading session logs for charts and anonymous admin aggregates."
     }
   }
 }

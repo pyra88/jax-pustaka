@@ -51,6 +51,10 @@ service cloud.firestore {
       );
     }
 
+    function isBoundedStringList(arr, maxLen) {
+      return arr is list && arr.size() <= maxLen && (arr.size() == 0 || (arr[0] is string && arr[0].size() <= 80));
+    }
+
     function isValidUser(data) {
       return data.keys().hasAll(['uid', 'email', 'displayName', 'role', 'createdAt', 'updatedAt']) &&
         data.keys().hasOnly([
@@ -77,15 +81,24 @@ service cloud.firestore {
           'totalCopies', 'availableCopies', 'isSeeded', 'uploadedBy', 'createdAt', 'updatedAt'
         ]) &&
         data.keys().hasOnly([
-          'id', 'title', 'author', 'category', 'isbn', 'year', 'pageCount',
-          'synopsis', 'coverUrl', 'pdfFileId', 'pdfFileName', 'fileSizeBytes',
+          'id', 'title', 'author', 'category', 'subcategory', 'isbn', 'publisher',
+          'language', 'collectionType', 'classification', 'callNumber', 'subjects', 'keywords',
+          'year', 'pageCount', 'synopsis', 'coverUrl', 'pdfFileId', 'pdfFileName', 'fileSizeBytes',
           'totalCopies', 'availableCopies', 'isSeeded', 'uploadedBy', 'createdAt', 'updatedAt'
         ]) &&
         isValidId(data.id) &&
         data.title is string && data.title.size() >= 1 && data.title.size() <= 200 &&
         data.author is string && data.author.size() >= 1 && data.author.size() <= 120 &&
         data.category is string && data.category.size() >= 1 && data.category.size() <= 80 &&
+        (!('subcategory' in data) || (data.subcategory is string && data.subcategory.size() <= 80)) &&
         data.isbn is string && data.isbn.size() >= 1 && data.isbn.size() <= 40 &&
+        (!('publisher' in data) || (data.publisher is string && data.publisher.size() <= 140)) &&
+        (!('language' in data) || (data.language is string && data.language.size() <= 60)) &&
+        (!('collectionType' in data) || (data.collectionType is string && data.collectionType.size() <= 60)) &&
+        (!('classification' in data) || (data.classification is string && data.classification.size() <= 60)) &&
+        (!('callNumber' in data) || (data.callNumber is string && data.callNumber.size() <= 60)) &&
+        (!('subjects' in data) || isBoundedStringList(data.subjects, 10)) &&
+        (!('keywords' in data) || isBoundedStringList(data.keywords, 12)) &&
         data.year is int && data.year >= 1400 && data.year <= 2100 &&
         data.pageCount is int && data.pageCount >= 1 && data.pageCount <= 20000 &&
         data.synopsis is string && data.synopsis.size() >= 1 && data.synopsis.size() <= 1500 &&
@@ -134,27 +147,210 @@ service cloud.firestore {
 
     function isValidNotification(data) {
       return data.keys().hasAll([
-          'id', 'userId', 'userEmail', 'userName', 'loanId', 'bookId', 'bookTitle',
+          'id', 'userId', 'userEmail', 'userName', 'bookId', 'bookTitle',
           'type', 'title', 'message', 'overdueDays', 'isRead', 'createdAt', 'updatedAt'
         ]) &&
         data.keys().hasOnly([
-          'id', 'userId', 'userEmail', 'userName', 'loanId', 'bookId', 'bookTitle',
+          'id', 'userId', 'userEmail', 'userName', 'loanId', 'reservationId', 'bookId', 'bookTitle',
           'type', 'title', 'message', 'overdueDays', 'isRead', 'createdAt', 'updatedAt'
         ]) &&
         isValidId(data.id) &&
         isValidId(data.userId) &&
-        isValidId(data.loanId) &&
+        (!('loanId' in data) || isValidId(data.loanId)) &&
+        (!('reservationId' in data) || isValidId(data.reservationId)) &&
         isValidId(data.bookId) &&
         data.userEmail is string && data.userEmail.size() >= 3 && data.userEmail.size() <= 180 &&
         data.userName is string && data.userName.size() >= 1 && data.userName.size() <= 120 &&
         data.bookTitle is string && data.bookTitle.size() >= 1 && data.bookTitle.size() <= 200 &&
-        data.type is string && data.type in ['overdue_auto', 'due_soon', 'admin_reminder'] &&
+        data.type is string && data.type in ['overdue_auto', 'due_soon', 'admin_reminder', 'reservation_update'] &&
         data.title is string && data.title.size() >= 1 && data.title.size() <= 160 &&
         data.message is string && data.message.size() >= 1 && data.message.size() <= 600 &&
         data.overdueDays is int && data.overdueDays >= 0 && data.overdueDays <= 3650 &&
         data.isRead is bool &&
         data.createdAt is timestamp &&
         data.updatedAt is timestamp;
+    }
+
+    function isValidFavorite(data) {
+      return data.keys().hasAll([
+          'id', 'userId', 'bookId', 'bookTitle', 'bookAuthor', 'bookCategory', 'bookCoverUrl', 'createdAt'
+        ]) &&
+        data.keys().hasOnly([
+          'id', 'userId', 'bookId', 'bookTitle', 'bookAuthor', 'bookCategory', 'bookCoverUrl', 'createdAt'
+        ]) &&
+        isValidId(data.id) &&
+        isValidId(data.userId) &&
+        isValidId(data.bookId) &&
+        data.bookTitle is string && data.bookTitle.size() >= 1 && data.bookTitle.size() <= 200 &&
+        data.bookAuthor is string && data.bookAuthor.size() >= 1 && data.bookAuthor.size() <= 120 &&
+        data.bookCategory is string && data.bookCategory.size() >= 1 && data.bookCategory.size() <= 80 &&
+        data.bookCoverUrl is string && data.bookCoverUrl.size() >= 1 && data.bookCoverUrl.size() <= 500 &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidReservation(data) {
+      return data.keys().hasAll([
+          'id', 'bookId', 'bookTitle', 'bookAuthor', 'bookCoverUrl',
+          'userId', 'userName', 'userEmail', 'status', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'id', 'bookId', 'bookTitle', 'bookAuthor', 'bookCoverUrl',
+          'userId', 'userName', 'userEmail', 'status', 'queuePosition',
+          'pickupDeadline', 'notes', 'adminNote', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidId(data.id) &&
+        isValidId(data.bookId) &&
+        isValidId(data.userId) &&
+        data.bookTitle is string && data.bookTitle.size() >= 1 && data.bookTitle.size() <= 200 &&
+        data.bookAuthor is string && data.bookAuthor.size() >= 1 && data.bookAuthor.size() <= 120 &&
+        data.bookCoverUrl is string && data.bookCoverUrl.size() >= 1 && data.bookCoverUrl.size() <= 500 &&
+        data.userName is string && data.userName.size() >= 1 && data.userName.size() <= 120 &&
+        data.userEmail is string && data.userEmail.size() >= 3 && data.userEmail.size() <= 180 &&
+        data.status is string && data.status in ['pending', 'approved', 'queued', 'ready', 'rejected', 'expired', 'cancelled'] &&
+        (!('queuePosition' in data) || (data.queuePosition is int && data.queuePosition >= 0 && data.queuePosition <= 10000)) &&
+        (!('pickupDeadline' in data) || data.pickupDeadline is timestamp) &&
+        (!('notes' in data) || (data.notes is string && data.notes.size() <= 400)) &&
+        (!('adminNote' in data) || (data.adminNote is string && data.adminNote.size() <= 400)) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidReview(data) {
+      return data.keys().hasAll([
+          'id', 'bookId', 'bookTitle', 'userId', 'userName',
+          'rating', 'comment', 'moderationStatus', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'id', 'bookId', 'bookTitle', 'userId', 'userName',
+          'rating', 'comment', 'moderationStatus', 'moderationNote', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidId(data.id) &&
+        isValidId(data.bookId) &&
+        isValidId(data.userId) &&
+        data.bookTitle is string && data.bookTitle.size() >= 1 && data.bookTitle.size() <= 200 &&
+        data.userName is string && data.userName.size() >= 1 && data.userName.size() <= 120 &&
+        data.rating is int && data.rating >= 1 && data.rating <= 5 &&
+        data.comment is string && data.comment.size() >= 1 && data.comment.size() <= 1200 &&
+        data.moderationStatus is string && data.moderationStatus in ['approved', 'hidden', 'pending'] &&
+        (!('moderationNote' in data) || (data.moderationNote is string && data.moderationNote.size() <= 300)) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidReviewReport(data) {
+      return data.keys().hasAll([
+          'id', 'reviewId', 'bookId', 'bookTitle', 'reporterId',
+          'reporterName', 'reason', 'status', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'id', 'reviewId', 'bookId', 'bookTitle', 'reporterId',
+          'reporterName', 'reason', 'details', 'status', 'adminNote', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidId(data.id) &&
+        isValidId(data.reviewId) &&
+        isValidId(data.bookId) &&
+        isValidId(data.reporterId) &&
+        data.bookTitle is string && data.bookTitle.size() >= 1 && data.bookTitle.size() <= 200 &&
+        data.reporterName is string && data.reporterName.size() >= 1 && data.reporterName.size() <= 120 &&
+        data.reason is string && data.reason.size() >= 1 && data.reason.size() <= 80 &&
+        (!('details' in data) || (data.details is string && data.details.size() <= 400)) &&
+        data.status is string && data.status in ['open', 'resolved', 'dismissed'] &&
+        (!('adminNote' in data) || (data.adminNote is string && data.adminNote.size() <= 300)) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidCategory(data) {
+      return data.keys().hasAll(['id', 'name', 'subcategories', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['id', 'name', 'subcategories', 'description', 'createdAt', 'updatedAt']) &&
+        isValidId(data.id) &&
+        data.name is string && data.name.size() >= 1 && data.name.size() <= 80 &&
+        isBoundedStringList(data.subcategories, 20) &&
+        (!('description' in data) || (data.description is string && data.description.size() <= 300)) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidSearchSettings(data) {
+      return data.keys().hasAll(['id', 'languages', 'collectionTypes', 'updatedAt']) &&
+        data.keys().hasOnly(['id', 'languages', 'collectionTypes', 'updatedAt']) &&
+        isValidId(data.id) &&
+        isBoundedStringList(data.languages, 20) &&
+        isBoundedStringList(data.collectionTypes, 20) &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidSearchHistory(data) {
+      return data.keys().hasAll(['id', 'userId', 'queryText', 'resultCount', 'createdAt']) &&
+        data.keys().hasOnly(['id', 'userId', 'queryText', 'filtersSummary', 'resultCount', 'createdAt']) &&
+        isValidId(data.id) &&
+        isValidId(data.userId) &&
+        data.queryText is string && data.queryText.size() >= 1 && data.queryText.size() <= 160 &&
+        (!('filtersSummary' in data) || (data.filtersSummary is string && data.filtersSummary.size() <= 240)) &&
+        data.resultCount is int && data.resultCount >= 0 && data.resultCount <= 100000 &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidSearchAnalytic(data) {
+      return data.keys().hasAll([
+          'id', 'term', 'searchCount', 'zeroResultCount', 'lastResultCount', 'lastSearchedAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'id', 'term', 'searchCount', 'zeroResultCount', 'lastResultCount', 'lastSearchedAt', 'updatedAt'
+        ]) &&
+        isValidId(data.id) &&
+        data.term is string && data.term.size() >= 1 && data.term.size() <= 120 &&
+        data.searchCount is int && data.searchCount >= 1 && data.searchCount <= 10000000 &&
+        data.zeroResultCount is int && data.zeroResultCount >= 0 && data.zeroResultCount <= 10000000 &&
+        data.lastResultCount is int && data.lastResultCount >= 0 && data.lastResultCount <= 100000 &&
+        data.lastSearchedAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidReadingListEntry(data) {
+      return data.keys().hasAll([
+          'id', 'userId', 'bookId', 'bookTitle', 'bookAuthor', 'bookCategory',
+          'status', 'pagesRead', 'totalPages', 'minutesSpent', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'id', 'userId', 'bookId', 'bookTitle', 'bookAuthor', 'bookCategory',
+          'status', 'pagesRead', 'totalPages', 'minutesSpent', 'completedAt', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidId(data.id) &&
+        isValidId(data.userId) &&
+        isValidId(data.bookId) &&
+        data.bookTitle is string && data.bookTitle.size() >= 1 && data.bookTitle.size() <= 200 &&
+        data.bookAuthor is string && data.bookAuthor.size() >= 1 && data.bookAuthor.size() <= 120 &&
+        data.bookCategory is string && data.bookCategory.size() >= 1 && data.bookCategory.size() <= 80 &&
+        data.status is string && data.status in ['want_to_read', 'reading', 'completed'] &&
+        data.pagesRead is int && data.pagesRead >= 0 && data.pagesRead <= 50000 &&
+        data.totalPages is int && data.totalPages >= 1 && data.totalPages <= 20000 &&
+        data.minutesSpent is int && data.minutesSpent >= 0 && data.minutesSpent <= 1000000 &&
+        (!('completedAt' in data) || data.completedAt is timestamp) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidReadingLog(data) {
+      return data.keys().hasAll([
+          'id', 'userId', 'bookId', 'bookTitle', 'bookCategory',
+          'pagesRead', 'minutesSpent', 'activityDate', 'createdAt'
+        ]) &&
+        data.keys().hasOnly([
+          'id', 'userId', 'bookId', 'bookTitle', 'bookCategory',
+          'pagesRead', 'minutesSpent', 'activityDate', 'note', 'createdAt'
+        ]) &&
+        isValidId(data.id) &&
+        isValidId(data.userId) &&
+        isValidId(data.bookId) &&
+        data.bookTitle is string && data.bookTitle.size() >= 1 && data.bookTitle.size() <= 200 &&
+        data.bookCategory is string && data.bookCategory.size() >= 1 && data.bookCategory.size() <= 80 &&
+        data.pagesRead is int && data.pagesRead >= 0 && data.pagesRead <= 5000 &&
+        data.minutesSpent is int && data.minutesSpent >= 0 && data.minutesSpent <= 1440 &&
+        data.activityDate is string && data.activityDate.size() == 10 &&
+        data.activityDate.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$') &&
+        (!('note' in data) || (data.note is string && data.note.size() <= 240)) &&
+        data.createdAt is timestamp;
     }
 
     match /test/connection {
@@ -303,14 +499,25 @@ service cloud.firestore {
         incoming().id == notificationId &&
         incoming().createdAt == request.time &&
         incoming().updatedAt == request.time &&
-        exists(/databases/$(database)/documents/loans/$(incoming().loanId)) &&
-        (isAdmin() || (isActiveUser() && incoming().userId == request.auth.uid));
+        (
+          (
+            incoming().type == 'reservation_update' &&
+            'reservationId' in incoming() &&
+            exists(/databases/$(database)/documents/reservations/$(incoming().reservationId)) &&
+            isAdmin()
+          ) ||
+          (
+            'loanId' in incoming() &&
+            exists(/databases/$(database)/documents/loans/$(incoming().loanId)) &&
+            (isAdmin() || (isActiveUser() && incoming().userId == request.auth.uid))
+          )
+        );
       allow update: if isSignedIn() &&
         isValidId(notificationId) &&
         isValidNotification(incoming()) &&
         incoming().id == existing().id &&
         incoming().userId == existing().userId &&
-        incoming().loanId == existing().loanId &&
+        incoming().bookId == existing().bookId &&
         incoming().createdAt == existing().createdAt &&
         incoming().updatedAt == request.time &&
         (
@@ -321,6 +528,253 @@ service cloud.firestore {
           )
         );
       allow delete: if isValidId(notificationId) && (isAdmin() || (isSignedIn() && existing().userId == request.auth.uid));
+    }
+
+    // 1. KOLEKSI FAVORIT (Owner write-only; Admin read-only for aggregate reports)
+    match /favorites/{favId} {
+      allow get: if isSignedIn() && isValidId(favId) && (existing().userId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (resource.data.userId == request.auth.uid || isAdmin());
+      allow create: if isSignedIn() &&
+        isValidId(favId) &&
+        isValidFavorite(incoming()) &&
+        isActiveUser() &&
+        incoming().id == favId &&
+        incoming().userId == request.auth.uid &&
+        favId == incoming().userId + '_' + incoming().bookId &&
+        incoming().createdAt == request.time &&
+        exists(/databases/$(database)/documents/books/$(incoming().bookId));
+      allow update: if false;
+      allow delete: if isSignedIn() && isValidId(favId) && existing().userId == request.auth.uid;
+    }
+
+    // 2. RESERVASI BUKU
+    match /reservations/{reservationId} {
+      allow get: if isSignedIn() && isValidId(reservationId) && (existing().userId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (resource.data.userId == request.auth.uid || isAdmin());
+      allow create: if isSignedIn() &&
+        isValidId(reservationId) &&
+        isValidReservation(incoming()) &&
+        isActiveUser() &&
+        incoming().id == reservationId &&
+        incoming().userId == request.auth.uid &&
+        incoming().status == 'pending' &&
+        !('queuePosition' in incoming()) &&
+        !('pickupDeadline' in incoming()) &&
+        !('adminNote' in incoming()) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        exists(/databases/$(database)/documents/books/$(incoming().bookId));
+      allow update: if isSignedIn() &&
+        isValidId(reservationId) &&
+        isValidReservation(incoming()) &&
+        incoming().id == existing().id &&
+        incoming().userId == existing().userId &&
+        incoming().bookId == existing().bookId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        (
+          isAdmin() ||
+          (
+            isActiveUser() &&
+            existing().userId == request.auth.uid &&
+            existing().status == 'pending' &&
+            incoming().status == 'cancelled' &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt'])
+          )
+        );
+      allow delete: if isValidId(reservationId) && isAdmin();
+    }
+
+    // 3. ULASAN & RATING (1 active review per member per book via deterministic id)
+    match /reviews/{reviewId} {
+      allow get: if isValidId(reviewId) && (
+        existing().moderationStatus == 'approved' ||
+        (isSignedIn() && (existing().userId == request.auth.uid || isAdmin()))
+      );
+      allow list: if resource.data.moderationStatus == 'approved' ||
+        (isSignedIn() && (resource.data.userId == request.auth.uid || isAdmin()));
+      allow create: if isSignedIn() &&
+        isValidId(reviewId) &&
+        isValidReview(incoming()) &&
+        isActiveUser() &&
+        incoming().id == reviewId &&
+        incoming().userId == request.auth.uid &&
+        reviewId == incoming().userId + '_' + incoming().bookId &&
+        incoming().moderationStatus == 'approved' &&
+        !('moderationNote' in incoming()) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        exists(/databases/$(database)/documents/books/$(incoming().bookId));
+      allow update: if isSignedIn() &&
+        isValidId(reviewId) &&
+        isValidReview(incoming()) &&
+        incoming().id == existing().id &&
+        incoming().userId == existing().userId &&
+        incoming().bookId == existing().bookId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        (
+          isAdmin() ||
+          (
+            isActiveUser() &&
+            existing().userId == request.auth.uid &&
+            incoming().moderationStatus == existing().moderationStatus &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['rating', 'comment', 'userName', 'updatedAt'])
+          )
+        );
+      allow delete: if isSignedIn() &&
+        isValidId(reviewId) &&
+        (existing().userId == request.auth.uid || isAdmin());
+    }
+
+    // 3b. LAPORAN ULASAN
+    match /reviewReports/{reportId} {
+      allow get: if isSignedIn() && isValidId(reportId) && (existing().reporterId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (resource.data.reporterId == request.auth.uid || isAdmin());
+      allow create: if isSignedIn() &&
+        isValidId(reportId) &&
+        isValidReviewReport(incoming()) &&
+        isActiveUser() &&
+        incoming().id == reportId &&
+        incoming().reporterId == request.auth.uid &&
+        reportId == incoming().reporterId + '_' + incoming().reviewId &&
+        incoming().status == 'open' &&
+        !('adminNote' in incoming()) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        exists(/databases/$(database)/documents/reviews/$(incoming().reviewId));
+      allow update: if isSignedIn() &&
+        isValidId(reportId) &&
+        isValidReviewReport(incoming()) &&
+        isAdmin() &&
+        incoming().id == existing().id &&
+        incoming().reviewId == existing().reviewId &&
+        incoming().reporterId == existing().reporterId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time;
+      allow delete: if isValidId(reportId) && isAdmin();
+    }
+
+    // 4a. KATEGORI & SUBKATEGORI
+    match /categories/{categoryId} {
+      allow get: if isValidId(categoryId);
+      allow list: if true;
+      allow create: if isValidId(categoryId) &&
+        isValidCategory(incoming()) &&
+        isAdmin() &&
+        incoming().id == categoryId &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isValidId(categoryId) &&
+        isValidCategory(incoming()) &&
+        isAdmin() &&
+        incoming().id == existing().id &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time;
+      allow delete: if isValidId(categoryId) && isAdmin();
+    }
+
+    // 4b. PENGATURAN FILTER PENCARIAN
+    match /searchSettings/{settingId} {
+      allow get: if isValidId(settingId);
+      allow list: if false;
+      allow create: if isValidId(settingId) &&
+        isValidSearchSettings(incoming()) &&
+        isAdmin() &&
+        incoming().id == settingId &&
+        incoming().updatedAt == request.time;
+      allow update: if isValidId(settingId) &&
+        isValidSearchSettings(incoming()) &&
+        isAdmin() &&
+        incoming().id == existing().id &&
+        incoming().updatedAt == request.time;
+      allow delete: if false;
+    }
+
+    // 4c. RIWAYAT PENCARIAN PRIBADI (Strict owner-only privacy)
+    match /searchHistory/{historyId} {
+      allow get: if isSignedIn() && isValidId(historyId) && existing().userId == request.auth.uid;
+      allow list: if isSignedIn() && resource.data.userId == request.auth.uid;
+      allow create: if isSignedIn() &&
+        isValidId(historyId) &&
+        isValidSearchHistory(incoming()) &&
+        incoming().id == historyId &&
+        incoming().userId == request.auth.uid &&
+        incoming().createdAt == request.time;
+      allow update: if false;
+      allow delete: if isSignedIn() && isValidId(historyId) && existing().userId == request.auth.uid;
+    }
+
+    // 4d. ANALITIK KATA KUNCI PENCARIAN (Anonymous aggregate, no PII)
+    match /searchAnalytics/{termId} {
+      allow get: if isSignedIn() && isValidId(termId);
+      allow list: if isAdmin();
+      allow create: if isSignedIn() &&
+        isValidId(termId) &&
+        isValidSearchAnalytic(incoming()) &&
+        incoming().id == termId &&
+        incoming().searchCount == 1 &&
+        incoming().lastSearchedAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isSignedIn() &&
+        isValidId(termId) &&
+        isValidSearchAnalytic(incoming()) &&
+        incoming().id == existing().id &&
+        incoming().term == existing().term &&
+        incoming().searchCount == existing().searchCount + 1 &&
+        (incoming().zeroResultCount == existing().zeroResultCount || incoming().zeroResultCount == existing().zeroResultCount + 1) &&
+        incoming().lastSearchedAt == request.time &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'searchCount', 'zeroResultCount', 'lastResultCount', 'lastSearchedAt', 'updatedAt'
+        ]);
+      allow delete: if isValidId(termId) && isAdmin();
+    }
+
+    // 5a. DAFTAR BACA ANGGOTA (Owner write; Admin read-only for aggregate stats)
+    match /readingList/{entryId} {
+      allow get: if isSignedIn() && isValidId(entryId) && (existing().userId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (resource.data.userId == request.auth.uid || isAdmin());
+      allow create: if isSignedIn() &&
+        isValidId(entryId) &&
+        isValidReadingListEntry(incoming()) &&
+        isActiveUser() &&
+        incoming().id == entryId &&
+        incoming().userId == request.auth.uid &&
+        entryId == incoming().userId + '_' + incoming().bookId &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        exists(/databases/$(database)/documents/books/$(incoming().bookId));
+      allow update: if isSignedIn() &&
+        isValidId(entryId) &&
+        isValidReadingListEntry(incoming()) &&
+        isActiveUser() &&
+        existing().userId == request.auth.uid &&
+        incoming().id == existing().id &&
+        incoming().userId == existing().userId &&
+        incoming().bookId == existing().bookId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'status', 'pagesRead', 'totalPages', 'minutesSpent', 'completedAt', 'bookTitle', 'bookAuthor', 'bookCategory', 'updatedAt'
+        ]);
+      allow delete: if isSignedIn() && isValidId(entryId) && existing().userId == request.auth.uid;
+    }
+
+    // 5b. LOG SESI MEMBACA (No PII; Admin read-only for aggregate trends)
+    match /readingLogs/{logId} {
+      allow get: if isSignedIn() && isValidId(logId) && (existing().userId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (resource.data.userId == request.auth.uid || isAdmin());
+      allow create: if isSignedIn() &&
+        isValidId(logId) &&
+        isValidReadingLog(incoming()) &&
+        isActiveUser() &&
+        incoming().id == logId &&
+        incoming().userId == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        exists(/databases/$(database)/documents/books/$(incoming().bookId));
+      allow update: if false;
+      allow delete: if isSignedIn() && isValidId(logId) && existing().userId == request.auth.uid;
     }
   }
 }

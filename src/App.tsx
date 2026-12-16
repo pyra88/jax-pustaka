@@ -19,6 +19,9 @@ import {
   deleteDoc,
   doc,
   getDoc,
+  getDocs,
+  increment,
+  limit,
   onSnapshot,
   orderBy,
   query,
@@ -34,20 +37,26 @@ import {
   BookOpen,
   CheckCircle2,
   Clock,
+  Heart,
   LogIn,
   LogOut,
   RotateCcw,
-  Search,
+  Star,
   X,
 } from 'lucide-react';
 import { AdminDashboard } from './components/AdminDashboard';
+import { AdvancedSearchPanel } from './components/AdvancedSearchPanel';
 import { AuthView, type AuthMode } from './components/AuthView';
 import { BookCoverImage } from './components/BookCoverImage';
+import { BookDetailModal } from './components/BookDetailModal';
 import { BorrowModal } from './components/BorrowModal';
+import { FavoritesView } from './components/FavoritesView';
 import { MemberDashboard } from './components/MemberDashboard';
 import { NotificationCenter } from './components/NotificationCenter';
 import { PdfReaderModal } from './components/PdfReaderModal';
 import { ProfileView } from './components/ProfileView';
+import { ReadingStatsView } from './components/ReadingStatsView';
+import { ReservationsView } from './components/ReservationsView';
 import {
   ADMIN_EMAIL,
   auth,
@@ -56,14 +65,34 @@ import {
   handleFirestoreError,
   testConnection,
 } from './firebase';
-import { HERO_LIBRARY_IMAGE, SEED_BOOKS } from './seedBooks';
+import {
+  DEFAULT_CATEGORIES,
+  DEFAULT_SEARCH_SETTINGS,
+  HERO_LIBRARY_IMAGE,
+  SEED_BOOKS,
+} from './seedBooks';
 import { OperationType } from './types';
 import type {
   AccountStatus,
+  AdvancedSearchFilters,
   Book,
+  BookReservation,
+  BookReview,
+  CategoryConfig,
+  FavoriteItem,
   LibraryNotification,
   Loan,
   NavSection,
+  ReadingListEntry,
+  ReadingLog,
+  ReadingStatus,
+  ReportStatus,
+  ReservationStatus,
+  ReviewModerationStatus,
+  ReviewReport,
+  SearchAnalytic,
+  SearchHistoryEntry,
+  SearchSettings,
   UserProfile,
   UserRole,
 } from './types';
@@ -75,9 +104,18 @@ import {
   mapAuthError,
 } from './utils/auth';
 import {
+  DEFAULT_SEARCH_FILTERS,
+  filterAndSortBooks,
+  getSearchSuggestions,
+  normalizeTermId,
+  summarizeFilters,
+} from './utils/catalogSearch';
+import {
   formatTanggalId,
   hitungDetailTenggat,
+  toMillis,
 } from './utils/formatters';
+import { RESERVATION_STATUS_META } from './utils/readingStats';
 
 interface ServerAuthMe {
   uid: string;
@@ -100,16 +138,35 @@ export default function App() {
   const [notifications, setNotifications] = useState<LibraryNotification[]>([]);
   const [members, setMembers] = useState<UserProfile[]>([]);
 
+  // Phase 1 State
+  const [favorites, setFavorites] = useState<FavoriteItem[]>([]);
+  const [favoritesLoaded, setFavoritesLoaded] = useState(false);
+  const [reservations, setReservations] = useState<BookReservation[]>([]);
+  const [reservationsLoaded, setReservationsLoaded] = useState(false);
+  const [publicReviews, setPublicReviews] = useState<BookReview[]>([]);
+  const [myReviews, setMyReviews] = useState<BookReview[]>([]);
+  const [adminReviews, setAdminReviews] = useState<BookReview[]>([]);
+  const [reviewReports, setReviewReports] = useState<ReviewReport[]>([]);
+  const [categories, setCategories] = useState<CategoryConfig[]>(DEFAULT_CATEGORIES);
+  const [searchSettings, setSearchSettings] = useState<SearchSettings>(DEFAULT_SEARCH_SETTINGS);
+  const [searchHistory, setSearchHistory] = useState<SearchHistoryEntry[]>([]);
+  const [searchAnalytics, setSearchAnalytics] = useState<SearchAnalytic[]>([]);
+  const [readingList, setReadingList] = useState<ReadingListEntry[]>([]);
+  const [readingLogs, setReadingLogs] = useState<ReadingLog[]>([]);
+  const [statsLoaded, setStatsLoaded] = useState(false);
+
   const [activeNav, setActiveNav] = useState<NavSection>(() =>
     typeof window !== 'undefined' ? getNavFromPath(window.location.pathname) : 'katalog'
   );
-  const [searchQuery, setSearchQuery] = useState('');
-  const [selectedCategory, setSelectedCategory] = useState<string>('Semua');
+  const [searchFilters, setSearchFilters] = useState<AdvancedSearchFilters>({
+    ...DEFAULT_SEARCH_FILTERS,
+  });
 
   const [authBusy, setAuthBusy] = useState(false);
   const [authError, setAuthError] = useState<string | null>(null);
   const [authInfo, setAuthInfo] = useState<string | null>(null);
 
+  const [detailBookId, setDetailBookId] = useState<string | null>(null);
   const [borrowTarget, setBorrowTarget] = useState<Book | null>(null);
   const [borrowing, setBorrowing] = useState(false);
   const [readerLoan, setReaderLoan] = useState<Loan | null>(null);
@@ -244,6 +301,18 @@ export default function App() {
         setLoans([]);
         setNotifications([]);
         setMembers([]);
+        setFavorites([]);
+        setFavoritesLoaded(false);
+        setReservations([]);
+        setReservationsLoaded(false);
+        setMyReviews([]);
+        setAdminReviews([]);
+        setReviewReports([]);
+        setSearchHistory([]);
+        setSearchAnalytics([]);
+        setReadingList([]);
+        setReadingLogs([]);
+        setStatsLoaded(false);
         setAuthReady(true);
         return;
       }
@@ -376,6 +445,9 @@ export default function App() {
     );
 
     let unsubMembers: (() => void) | undefined;
+    let unsubSearchAnalytics: (() => void) | undefined;
+    let unsubAdminReviews: (() => void) | undefined;
+
     if (isAdmin) {
       const usersPath = 'users';
       const usersQuery = query(collection(db, usersPath), orderBy('createdAt', 'desc'));
@@ -388,16 +460,181 @@ export default function App() {
           console.warn('Daftar anggota tidak dapat dimuat:', error);
         }
       );
+      unsubSearchAnalytics = onSnapshot(
+        query(collection(db, 'searchAnalytics'), limit(150)),
+        (snapshot) => {
+          setSearchAnalytics(snapshot.docs.map((d) => d.data() as SearchAnalytic));
+        },
+        () => {}
+      );
+      unsubAdminReviews = onSnapshot(
+        query(collection(db, 'reviews'), limit(300)),
+        (snapshot) => {
+          setAdminReviews(snapshot.docs.map((d) => d.data() as BookReview));
+        },
+        () => {}
+      );
     } else {
       setMembers([]);
+      setSearchAnalytics([]);
+      setAdminReviews([]);
     }
+
+    // Phase 1 Subscriptions
+    const favQuery = isAdmin
+      ? query(collection(db, 'favorites'), limit(500))
+      : query(collection(db, 'favorites'), where('userId', '==', firebaseUser.uid), limit(200));
+    const unsubFavs = onSnapshot(
+      favQuery,
+      (snapshot) => {
+        setFavorites(snapshot.docs.map((d) => d.data() as FavoriteItem));
+        setFavoritesLoaded(true);
+      },
+      (err) => {
+        console.warn('Favorit tidak dapat dimuat:', err);
+        setFavoritesLoaded(true);
+      }
+    );
+
+    const resQuery = isAdmin
+      ? query(collection(db, 'reservations'), limit(300))
+      : query(collection(db, 'reservations'), where('userId', '==', firebaseUser.uid), limit(100));
+    const unsubRes = onSnapshot(
+      resQuery,
+      (snapshot) => {
+        const items = snapshot.docs.map((d) => d.data() as BookReservation);
+        items.sort((a, b) => toMillis(b.createdAt) - toMillis(a.createdAt));
+        setReservations(items);
+        setReservationsLoaded(true);
+      },
+      (err) => {
+        console.warn('Reservasi tidak dapat dimuat:', err);
+        setReservationsLoaded(true);
+      }
+    );
+
+    const unsubMyReviews = onSnapshot(
+      query(collection(db, 'reviews'), where('userId', '==', firebaseUser.uid), limit(150)),
+      (snapshot) => {
+        setMyReviews(snapshot.docs.map((d) => d.data() as BookReview));
+      },
+      () => {}
+    );
+
+    const reportQuery = isAdmin
+      ? query(collection(db, 'reviewReports'), limit(200))
+      : query(
+          collection(db, 'reviewReports'),
+          where('reporterId', '==', firebaseUser.uid),
+          limit(100)
+        );
+    const unsubReports = onSnapshot(
+      reportQuery,
+      (snapshot) => {
+        setReviewReports(snapshot.docs.map((d) => d.data() as ReviewReport));
+      },
+      () => {}
+    );
+
+    const unsubSearchHistory = onSnapshot(
+      query(
+        collection(db, 'searchHistory'),
+        where('userId', '==', firebaseUser.uid),
+        limit(50)
+      ),
+      (snapshot) => {
+        const items = snapshot.docs.map((d) => d.data() as SearchHistoryEntry);
+        items.sort((a, b) => toMillis(b.createdAt) - toMillis(a.createdAt));
+        setSearchHistory(items);
+      },
+      () => {}
+    );
+
+    const readingListQuery = isAdmin
+      ? query(collection(db, 'readingList'), limit(500))
+      : query(collection(db, 'readingList'), where('userId', '==', firebaseUser.uid), limit(200));
+    const unsubReadingList = onSnapshot(
+      readingListQuery,
+      (snapshot) => {
+        setReadingList(snapshot.docs.map((d) => d.data() as ReadingListEntry));
+        setStatsLoaded(true);
+      },
+      () => setStatsLoaded(true)
+    );
+
+    const readingLogsQuery = isAdmin
+      ? query(collection(db, 'readingLogs'), limit(500))
+      : query(collection(db, 'readingLogs'), where('userId', '==', firebaseUser.uid), limit(300));
+    const unsubReadingLogs = onSnapshot(
+      readingLogsQuery,
+      (snapshot) => {
+        const items = snapshot.docs.map((d) => d.data() as ReadingLog);
+        items.sort((a, b) => b.activityDate.localeCompare(a.activityDate));
+        setReadingLogs(items);
+      },
+      () => {}
+    );
 
     return () => {
       unsubLoans();
       unsubNotifs();
+      unsubFavs();
+      unsubRes();
+      unsubMyReviews();
+      unsubReports();
+      unsubSearchHistory();
+      unsubReadingList();
+      unsubReadingLogs();
       if (unsubMembers) unsubMembers();
+      if (unsubSearchAnalytics) unsubSearchAnalytics();
+      if (unsubAdminReviews) unsubAdminReviews();
     };
   }, [authReady, firebaseUser, isAdmin]);
+
+  // 4b. Public subscriptions for approved reviews, categories, and search settings
+  useEffect(() => {
+    const unsubPubReviews = onSnapshot(
+      query(
+        collection(db, 'reviews'),
+        where('moderationStatus', '==', 'approved'),
+        limit(300)
+      ),
+      (snapshot) => {
+        setPublicReviews(snapshot.docs.map((d) => d.data() as BookReview));
+      },
+      () => {}
+    );
+
+    const unsubCategories = onSnapshot(
+      query(collection(db, 'categories'), limit(50)),
+      (snapshot) => {
+        if (snapshot.empty) {
+          setCategories(DEFAULT_CATEGORIES);
+        } else {
+          const items = snapshot.docs.map((d) => d.data() as CategoryConfig);
+          items.sort((a, b) => a.name.localeCompare(b.name, 'id'));
+          setCategories(items);
+        }
+      },
+      () => {}
+    );
+
+    const unsubSettings = onSnapshot(
+      doc(db, 'searchSettings', 'config'),
+      (snapshot) => {
+        if (snapshot.exists()) {
+          setSearchSettings(snapshot.data() as SearchSettings);
+        }
+      },
+      () => {}
+    );
+
+    return () => {
+      unsubPubReviews();
+      unsubCategories();
+      unsubSettings();
+    };
+  }, []);
 
   // 5. Clock tick for live due countdowns & overdue detection
   useEffect(() => {
@@ -783,6 +1020,16 @@ export default function App() {
     setLoans([]);
     setNotifications([]);
     setMembers([]);
+    setFavorites([]);
+    setReservations([]);
+    setMyReviews([]);
+    setAdminReviews([]);
+    setReviewReports([]);
+    setSearchHistory([]);
+    setSearchAnalytics([]);
+    setReadingList([]);
+    setReadingLogs([]);
+    setDetailBookId(null);
     setReaderLoan(null);
     setBorrowTarget(null);
     setBannerMessage({ type: 'info', text: 'Anda telah keluar dari akun Tatang Lib.' });
@@ -1173,6 +1420,492 @@ export default function App() {
     }
   };
 
+  /* =====================================================================
+   * PHASE 1 HANDLERS (FITUR 1–5)
+   * ===================================================================== */
+  const ensureBookInFirestore = useCallback(
+    async (book: Book) => {
+      if (!firebaseUser) return;
+      const ref = doc(db, 'books', book.id);
+      const snap = await getDoc(ref);
+      if (!snap.exists() && book.isSeeded) {
+        await setDoc(ref, {
+          ...book,
+          uploadedBy: firebaseUser.uid,
+          createdAt: serverTimestamp(),
+          updatedAt: serverTimestamp(),
+        });
+      }
+    },
+    [firebaseUser]
+  );
+
+  // 1. Favorites
+  const handleToggleFavorite = async (book: Book | FavoriteItem) => {
+    if (!firebaseUser) {
+      navigate('login');
+      return;
+    }
+    if (isSuspended) {
+      setBannerMessage({
+        type: 'error',
+        text: 'Akun Anda sedang ditangguhkan sehingga tidak dapat mengubah favorit.',
+      });
+      return;
+    }
+    const bookId = 'bookId' in book ? book.bookId : book.id;
+    const favId = `${firebaseUser.uid}_${bookId}`;
+    const favRef = doc(db, 'favorites', favId);
+    const exists = favorites.some((f) => f.id === favId);
+
+    try {
+      if (exists) {
+        await deleteDoc(favRef);
+        setBannerMessage({ type: 'info', text: 'Buku dihapus dari Koleksi Favorit.' });
+      } else {
+        const fullBook = books.find((b) => b.id === bookId);
+        if (!fullBook) return;
+        await ensureBookInFirestore(fullBook);
+        await setDoc(favRef, {
+          id: favId,
+          userId: firebaseUser.uid,
+          bookId: fullBook.id,
+          bookTitle: fullBook.title.slice(0, 200),
+          bookAuthor: fullBook.author.slice(0, 120),
+          bookCategory: fullBook.category.slice(0, 80),
+          bookCoverUrl: fullBook.coverUrl.slice(0, 500),
+          createdAt: serverTimestamp(),
+        });
+        setBannerMessage({ type: 'success', text: `"${fullBook.title}" ditambahkan ke Favorit.` });
+      }
+    } catch (error) {
+      handleFirestoreError(error, OperationType.WRITE, `favorites/${favId}`);
+    }
+  };
+
+  // 2. Reservations
+  const handleCreateReservation = async (book: Book, notes: string) => {
+    if (!firebaseUser) {
+      navigate('login');
+      return;
+    }
+    if (isSuspended) {
+      throw new Error('Akun Anda sedang ditangguhkan sehingga tidak dapat mengajukan reservasi.');
+    }
+    const activeCheck = await getDocs(
+      query(
+        collection(db, 'reservations'),
+        where('userId', '==', firebaseUser.uid),
+        where('bookId', '==', book.id),
+        limit(10)
+      )
+    );
+    const hasActive = activeCheck.docs.some((d) =>
+      ['pending', 'approved', 'queued', 'ready'].includes((d.data() as BookReservation).status)
+    );
+    if (hasActive) {
+      throw new Error('Anda sudah memiliki reservasi aktif untuk buku ini.');
+    }
+
+    await ensureBookInFirestore(book);
+    const resId = `res_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+    const payload: Record<string, unknown> = {
+      id: resId,
+      bookId: book.id,
+      bookTitle: book.title.slice(0, 200),
+      bookAuthor: book.author.slice(0, 120),
+      bookCoverUrl: book.coverUrl.slice(0, 500),
+      userId: firebaseUser.uid,
+      userName: (profile?.displayName || firebaseUser.displayName || 'Anggota').slice(0, 120),
+      userEmail: firebaseUser.email || 'anggota@pustaka.local',
+      status: 'pending',
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    };
+    if (notes) payload.notes = notes.slice(0, 400);
+
+    await setDoc(doc(db, 'reservations', resId), payload);
+    setBannerMessage({
+      type: 'success',
+      text: `Permintaan reservasi "${book.title}" berhasil dikirim.`,
+    });
+  };
+
+  const handleCancelReservation = async (reservation: BookReservation) => {
+    if (!firebaseUser) return;
+    await updateDoc(doc(db, 'reservations', reservation.id), {
+      status: 'cancelled',
+      updatedAt: serverTimestamp(),
+    });
+    setBannerMessage({ type: 'info', text: `Reservasi "${reservation.bookTitle}" dibatalkan.` });
+  };
+
+  const handleAdminUpdateReservation = async (
+    reservation: BookReservation,
+    updates: {
+      status: ReservationStatus;
+      queuePosition?: number;
+      pickupDeadline?: string;
+      adminNote?: string;
+    }
+  ) => {
+    const payload: Record<string, unknown> = {
+      status: updates.status,
+      updatedAt: serverTimestamp(),
+    };
+    if (updates.status === 'queued' && updates.queuePosition) {
+      payload.queuePosition = updates.queuePosition;
+    }
+    if (updates.pickupDeadline) {
+      payload.pickupDeadline = Timestamp.fromDate(new Date(updates.pickupDeadline));
+    }
+    if (updates.adminNote) {
+      payload.adminNote = updates.adminNote.slice(0, 400);
+    }
+
+    const notifId = `res_notif_${reservation.id}_${Date.now()}`;
+    const label = RESERVATION_STATUS_META[updates.status].label;
+    const messageParts = [
+      `Status reservasi buku "${reservation.bookTitle}" diperbarui menjadi: ${label}.`,
+    ];
+    if (updates.status === 'queued' && updates.queuePosition) {
+      messageParts.push(`Posisi antrean Anda: #${updates.queuePosition}.`);
+    }
+    if (updates.pickupDeadline) {
+      messageParts.push(`Batas pengambilan: ${formatTanggalId(new Date(updates.pickupDeadline), true)}.`);
+    }
+    if (updates.adminNote) {
+      messageParts.push(`Catatan: ${updates.adminNote}`);
+    }
+
+    const batch = writeBatch(db);
+    batch.update(doc(db, 'reservations', reservation.id), payload);
+    batch.set(doc(db, 'notifications', notifId), {
+      id: notifId,
+      userId: reservation.userId,
+      userEmail: reservation.userEmail,
+      userName: reservation.userName,
+      reservationId: reservation.id,
+      bookId: reservation.bookId,
+      bookTitle: reservation.bookTitle,
+      type: 'reservation_update',
+      title: `Reservasi ${label}: ${reservation.bookTitle}`.slice(0, 160),
+      message: messageParts.join(' ').slice(0, 600),
+      overdueDays: 0,
+      isRead: false,
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    });
+    await batch.commit();
+    setBannerMessage({
+      type: 'success',
+      text: `Status reservasi "${reservation.bookTitle}" diperbarui ke ${label} dan anggota diberi notifikasi.`,
+    });
+  };
+
+  // 3. Reviews & Reports
+  const handleSaveReview = async (
+    book: Book,
+    rating: number,
+    comment: string,
+    isEdit: boolean
+  ) => {
+    if (!firebaseUser) return;
+    await ensureBookInFirestore(book);
+    const reviewId = `${firebaseUser.uid}_${book.id}`;
+    const ref = doc(db, 'reviews', reviewId);
+    const userName = (profile?.displayName || firebaseUser.displayName || 'Anggota').slice(0, 120);
+    if (isEdit) {
+      await updateDoc(ref, {
+        rating: Math.min(5, Math.max(1, Math.round(rating))),
+        comment: comment.slice(0, 1200),
+        userName,
+        updatedAt: serverTimestamp(),
+      });
+    } else {
+      await setDoc(ref, {
+        id: reviewId,
+        bookId: book.id,
+        bookTitle: book.title.slice(0, 200),
+        userId: firebaseUser.uid,
+        userName,
+        rating: Math.min(5, Math.max(1, Math.round(rating))),
+        comment: comment.slice(0, 1200),
+        moderationStatus: 'approved',
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      });
+    }
+  };
+
+  const handleDeleteReview = async (review: BookReview) => {
+    await deleteDoc(doc(db, 'reviews', review.id));
+    setBannerMessage({ type: 'info', text: 'Ulasan berhasil dihapus.' });
+  };
+
+  const handleReportReview = async (
+    review: BookReview,
+    reason: string,
+    details: string
+  ) => {
+    if (!firebaseUser) return;
+    const reportId = `${firebaseUser.uid}_${review.id}`;
+    const payload: Record<string, unknown> = {
+      id: reportId,
+      reviewId: review.id,
+      bookId: review.bookId,
+      bookTitle: review.bookTitle.slice(0, 200),
+      reporterId: firebaseUser.uid,
+      reporterName: (profile?.displayName || firebaseUser.displayName || 'Anggota').slice(0, 120),
+      reason: reason.slice(0, 80),
+      status: 'open',
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    };
+    if (details) payload.details = details.slice(0, 400);
+    await setDoc(doc(db, 'reviewReports', reportId), payload);
+  };
+
+  const handleAdminModerateReview = async (
+    review: BookReview,
+    status: ReviewModerationStatus,
+    note?: string
+  ) => {
+    const payload: Record<string, unknown> = {
+      moderationStatus: status,
+      updatedAt: serverTimestamp(),
+    };
+    if (note) payload.moderationNote = note.slice(0, 300);
+    await updateDoc(doc(db, 'reviews', review.id), payload);
+    setBannerMessage({ type: 'success', text: 'Status moderasi ulasan diperbarui.' });
+  };
+
+  const handleAdminResolveReport = async (
+    report: ReviewReport,
+    status: ReportStatus,
+    note?: string
+  ) => {
+    const payload: Record<string, unknown> = {
+      status,
+      updatedAt: serverTimestamp(),
+    };
+    if (note) payload.adminNote = note.slice(0, 300);
+    await updateDoc(doc(db, 'reviewReports', report.id), payload);
+    setBannerMessage({ type: 'success', text: 'Laporan ulasan telah diproses.' });
+  };
+
+  // 4. Advanced Search History, Analytics & Categories
+  const handleSubmitSearch = async (overrideQuery?: string) => {
+    const term = (overrideQuery ?? searchFilters.query).trim();
+    if (!term || !firebaseUser) return;
+    const computedResults = filterAndSortBooks(
+      books,
+      { ...searchFilters, query: term },
+      ratingSummaryByBookId,
+      popularityByBookId
+    ).length;
+
+    const historyId = `hist_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
+    const summary = summarizeFilters(searchFilters);
+    const histPayload: Record<string, unknown> = {
+      id: historyId,
+      userId: firebaseUser.uid,
+      queryText: term.slice(0, 160),
+      resultCount: computedResults,
+      createdAt: serverTimestamp(),
+    };
+    if (summary) histPayload.filtersSummary = summary;
+    setDoc(doc(db, 'searchHistory', historyId), histPayload).catch(() => {});
+
+    // Anonymous aggregate keyword analytics
+    const termId = normalizeTermId(term);
+    const analyticRef = doc(db, 'searchAnalytics', termId);
+    try {
+      const snap = await getDoc(analyticRef);
+      if (!snap.exists()) {
+        await setDoc(analyticRef, {
+          id: termId,
+          term: term.toLowerCase().slice(0, 120),
+          searchCount: 1,
+          zeroResultCount: computedResults === 0 ? 1 : 0,
+          lastResultCount: computedResults,
+          lastSearchedAt: serverTimestamp(),
+          updatedAt: serverTimestamp(),
+        });
+      } else {
+        await updateDoc(analyticRef, {
+          searchCount: increment(1),
+          zeroResultCount: computedResults === 0 ? increment(1) : snap.data().zeroResultCount || 0,
+          lastResultCount: computedResults,
+          lastSearchedAt: serverTimestamp(),
+          updatedAt: serverTimestamp(),
+        });
+      }
+    } catch {
+      // Non-blocking analytics
+    }
+  };
+
+  const handleDeleteSearchHistoryItem = async (id: string) => {
+    await deleteDoc(doc(db, 'searchHistory', id));
+  };
+
+  const handleClearSearchHistory = async () => {
+    if (searchHistory.length === 0) return;
+    const batch = writeBatch(db);
+    searchHistory.forEach((h) => batch.delete(doc(db, 'searchHistory', h.id)));
+    await batch.commit();
+  };
+
+  const handleSaveCategory = async (cat: {
+    id?: string;
+    name: string;
+    subcategories: string[];
+    description: string;
+  }) => {
+    const id = cat.id || `cat_${normalizeTermId(cat.name).slice(5, 60)}`;
+    const ref = doc(db, 'categories', id);
+    const snap = await getDoc(ref);
+    const payload: Record<string, unknown> = {
+      id,
+      name: cat.name.slice(0, 80),
+      subcategories: cat.subcategories.slice(0, 20),
+      updatedAt: serverTimestamp(),
+    };
+    if (cat.description) payload.description = cat.description.slice(0, 300);
+    if (snap.exists()) {
+      await updateDoc(ref, payload);
+    } else {
+      await setDoc(ref, { ...payload, createdAt: serverTimestamp() });
+    }
+  };
+
+  const handleDeleteCategory = async (catId: string) => {
+    await deleteDoc(doc(db, 'categories', catId));
+  };
+
+  const handleSaveSearchSettings = async (settings: {
+    languages: string[];
+    collectionTypes: string[];
+  }) => {
+    await setDoc(doc(db, 'searchSettings', 'config'), {
+      id: 'config',
+      languages: settings.languages.slice(0, 20),
+      collectionTypes: settings.collectionTypes.slice(0, 20),
+      updatedAt: serverTimestamp(),
+    });
+  };
+
+  // 5. Reading List & Logs
+  const handleUpdateReadingStatus = async (book: Book, status: ReadingStatus) => {
+    if (!firebaseUser) {
+      navigate('login');
+      return;
+    }
+    await ensureBookInFirestore(book);
+    const entryId = `${firebaseUser.uid}_${book.id}`;
+    const ref = doc(db, 'readingList', entryId);
+    const existingEntry = myReadingList.find((e) => e.id === entryId);
+    const nextPages =
+      status === 'completed'
+        ? Math.max(existingEntry?.pagesRead || 0, book.pageCount)
+        : existingEntry?.pagesRead || 0;
+
+    if (existingEntry) {
+      const updates: Record<string, unknown> = {
+        status,
+        pagesRead: nextPages,
+        totalPages: Math.max(1, book.pageCount),
+        bookTitle: book.title.slice(0, 200),
+        bookAuthor: book.author.slice(0, 120),
+        bookCategory: book.category.slice(0, 80),
+        updatedAt: serverTimestamp(),
+      };
+      if (status === 'completed') updates.completedAt = serverTimestamp();
+      await updateDoc(ref, updates);
+    } else {
+      const payload: Record<string, unknown> = {
+        id: entryId,
+        userId: firebaseUser.uid,
+        bookId: book.id,
+        bookTitle: book.title.slice(0, 200),
+        bookAuthor: book.author.slice(0, 120),
+        bookCategory: book.category.slice(0, 80),
+        status,
+        pagesRead: nextPages,
+        totalPages: Math.max(1, book.pageCount),
+        minutesSpent: 0,
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      };
+      if (status === 'completed') payload.completedAt = serverTimestamp();
+      await setDoc(ref, payload);
+    }
+    setBannerMessage({
+      type: 'success',
+      text: `Status baca "${book.title}" diperbarui.`,
+    });
+  };
+
+  const handleLogReadingSession = async (payload: {
+    book: Book;
+    pagesRead: number;
+    minutesSpent: number;
+    activityDate: string;
+    note: string;
+  }) => {
+    if (!firebaseUser) return;
+    await ensureBookInFirestore(payload.book);
+    const logId = `rlog_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
+    const logDoc: Record<string, unknown> = {
+      id: logId,
+      userId: firebaseUser.uid,
+      bookId: payload.book.id,
+      bookTitle: payload.book.title.slice(0, 200),
+      bookCategory: payload.book.category.slice(0, 80),
+      pagesRead: Math.max(0, Math.round(payload.pagesRead)),
+      minutesSpent: Math.max(0, Math.round(payload.minutesSpent)),
+      activityDate: payload.activityDate,
+      createdAt: serverTimestamp(),
+    };
+    if (payload.note) logDoc.note = payload.note.slice(0, 240);
+
+    const entryId = `${firebaseUser.uid}_${payload.book.id}`;
+    const existingEntry = myReadingList.find((e) => e.id === entryId);
+    const batch = writeBatch(db);
+    batch.set(doc(db, 'readingLogs', logId), logDoc);
+
+    if (existingEntry) {
+      batch.update(doc(db, 'readingList', entryId), {
+        pagesRead: existingEntry.pagesRead + Math.max(0, Math.round(payload.pagesRead)),
+        minutesSpent: existingEntry.minutesSpent + Math.max(0, Math.round(payload.minutesSpent)),
+        status: existingEntry.status === 'want_to_read' ? 'reading' : existingEntry.status,
+        updatedAt: serverTimestamp(),
+      });
+    } else {
+      batch.set(doc(db, 'readingList', entryId), {
+        id: entryId,
+        userId: firebaseUser.uid,
+        bookId: payload.book.id,
+        bookTitle: payload.book.title.slice(0, 200),
+        bookAuthor: payload.book.author.slice(0, 120),
+        bookCategory: payload.book.category.slice(0, 80),
+        status: 'reading',
+        pagesRead: Math.max(0, Math.round(payload.pagesRead)),
+        totalPages: Math.max(1, payload.book.pageCount),
+        minutesSpent: Math.max(0, Math.round(payload.minutesSpent)),
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      });
+    }
+
+    await batch.commit();
+  };
+
+  const handleDeleteReadingLog = async (logId: string) => {
+    await deleteDoc(doc(db, 'readingLogs', logId));
+  };
+
   // Derived Collections
   const myLoans = useMemo(
     () => (firebaseUser ? loans.filter((l) => l.userId === firebaseUser.uid) : []),
@@ -1210,26 +1943,100 @@ export default function App() {
     return map;
   }, [myActiveLoans]);
 
-  const categories = useMemo(() => {
-    const set = new Set<string>(['Semua']);
-    books.forEach((b) => set.add(b.category));
-    return Array.from(set);
-  }, [books]);
+  const myFavorites = useMemo(
+    () => (firebaseUser ? favorites.filter((f) => f.userId === firebaseUser.uid) : []),
+    [favorites, firebaseUser]
+  );
 
-  const filteredBooks = useMemo(() => {
-    const q = searchQuery.trim().toLowerCase();
-    return books.filter((book) => {
-      const matchesCat = selectedCategory === 'Semua' || book.category === selectedCategory;
-      if (!matchesCat) return false;
-      if (!q) return true;
-      return (
-        book.title.toLowerCase().includes(q) ||
-        book.author.toLowerCase().includes(q) ||
-        book.category.toLowerCase().includes(q) ||
-        book.synopsis.toLowerCase().includes(q)
-      );
+  const myFavoriteBookIds = useMemo(
+    () => new Set(myFavorites.map((f) => f.bookId)),
+    [myFavorites]
+  );
+
+  const favoriteCountByBookId = useMemo(() => {
+    const map = new Map<string, number>();
+    favorites.forEach((f) => map.set(f.bookId, (map.get(f.bookId) || 0) + 1));
+    return map;
+  }, [favorites]);
+
+  const myReservations = useMemo(
+    () => (firebaseUser ? reservations.filter((r) => r.userId === firebaseUser.uid) : []),
+    [reservations, firebaseUser]
+  );
+
+  const activeReservationByBookId = useMemo(() => {
+    const map = new Map<string, BookReservation>();
+    myReservations.forEach((r) => {
+      if (['pending', 'approved', 'queued', 'ready'].includes(r.status)) {
+        map.set(r.bookId, r);
+      }
     });
-  }, [books, searchQuery, selectedCategory]);
+    return map;
+  }, [myReservations]);
+
+  const allVisibleReviews = useMemo(() => {
+    const map = new Map<string, BookReview>();
+    publicReviews.forEach((r) => map.set(r.id, r));
+    myReviews.forEach((r) => map.set(r.id, r));
+    if (isAdmin) adminReviews.forEach((r) => map.set(r.id, r));
+    return Array.from(map.values()).sort((a, b) => toMillis(b.updatedAt) - toMillis(a.updatedAt));
+  }, [publicReviews, myReviews, adminReviews, isAdmin]);
+
+  const ratingSummaryByBookId = useMemo(() => {
+    const sums = new Map<string, { total: number; count: number }>();
+    allVisibleReviews
+      .filter((r) => r.moderationStatus === 'approved')
+      .forEach((r) => {
+        const prev = sums.get(r.bookId) || { total: 0, count: 0 };
+        sums.set(r.bookId, { total: prev.total + r.rating, count: prev.count + 1 });
+      });
+    const out = new Map<string, { avg: number; count: number }>();
+    sums.forEach((val, key) => out.set(key, { avg: val.total / val.count, count: val.count }));
+    return out;
+  }, [allVisibleReviews]);
+
+  const popularityByBookId = useMemo(() => {
+    const map = new Map<string, number>();
+    loans.forEach((l) => map.set(l.bookId, (map.get(l.bookId) || 0) + 1));
+    favorites.forEach((f) => map.set(f.bookId, (map.get(f.bookId) || 0) + 2));
+    return map;
+  }, [loans, favorites]);
+
+  const myReadingList = useMemo(
+    () => (firebaseUser ? readingList.filter((e) => e.userId === firebaseUser.uid) : []),
+    [readingList, firebaseUser]
+  );
+
+  const myReadingLogs = useMemo(
+    () => (firebaseUser ? readingLogs.filter((l) => l.userId === firebaseUser.uid) : []),
+    [readingLogs, firebaseUser]
+  );
+
+  const filteredBooks = useMemo(
+    () =>
+      filterAndSortBooks(books, searchFilters, ratingSummaryByBookId, popularityByBookId),
+    [books, searchFilters, ratingSummaryByBookId, popularityByBookId]
+  );
+
+  const zeroResultSuggestions = useMemo(
+    () => (filteredBooks.length === 0 ? getSearchSuggestions(books, searchFilters.query) : []),
+    [books, filteredBooks.length, searchFilters.query]
+  );
+
+  const detailBook = useMemo(
+    () => (detailBookId ? books.find((b) => b.id === detailBookId) || null : null),
+    [books, detailBookId]
+  );
+
+  const myActiveReservationCount = useMemo(
+    () => activeReservationByBookId.size,
+    [activeReservationByBookId]
+  );
+
+  const myCompletedReadingCount = useMemo(
+    () => myReadingList.filter((e) => e.status === 'completed').length,
+    [myReadingList]
+  );
 
   const navItems: { id: NavSection; label: string }[] = useMemo(() => {
     if (!firebaseUser) {
@@ -1243,6 +2050,9 @@ export default function App() {
       return [
         { id: 'katalog', label: 'Katalog' },
         { id: 'dashboard', label: 'Dasbor' },
+        { id: 'favorit', label: 'Favorit' },
+        { id: 'reservasi', label: 'Reservasi' },
+        { id: 'statistik', label: 'Statistik' },
         {
           id: 'notifikasi',
           label: `Notifikasi${unreadNotifCount > 0 ? ` (${unreadNotifCount})` : ''}`,
@@ -1254,6 +2064,9 @@ export default function App() {
     return [
       { id: 'katalog', label: 'Katalog' },
       { id: 'dashboard', label: 'Dasbor' },
+      { id: 'favorit', label: 'Favorit' },
+      { id: 'reservasi', label: 'Reservasi' },
+      { id: 'statistik', label: 'Statistik' },
       {
         id: 'pinjaman',
         label: `Pinjaman${myActiveLoans.length > 0 ? ` (${myActiveLoans.length})` : ''}`,
@@ -1561,48 +2374,20 @@ export default function App() {
               </div>
             </section>
 
-            {/* Catalog Search & Filter Toolbar */}
+            {/* Catalog Advanced Search & Filter Toolbar */}
             <section className="space-y-6">
-              <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-[#CBE0EE] pb-5">
-                <div className="space-y-1">
-                  <h2 className="text-2xl font-semibold text-[#0F2740]">Katalog Koleksi Digital</h2>
-                  <p className="text-sm text-slate-600">
-                    Pilih buku untuk dipinjam secara daring dan dibaca langsung dalam aplikasi.
-                  </p>
-                </div>
-
-                <div className="relative w-full md:w-80">
-                  <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
-                  <input
-                    type="search"
-                    value={searchQuery}
-                    onChange={(e) => setSearchQuery(e.target.value)}
-                    placeholder="Cari judul, penulis, atau topik..."
-                    className="w-full pl-10 pr-4 py-2.5 text-sm bg-white border border-[#CBE0EE] rounded-lg focus:outline-none focus:border-[#0284C7] focus:ring-2 focus:ring-[#0284C7]/15"
-                  />
-                </div>
-              </div>
-
-              {/* Category Filter Tabs */}
-              <div className="flex flex-wrap items-center gap-1.5">
-                {categories.map((cat) => {
-                  const active = selectedCategory === cat;
-                  return (
-                    <button
-                      key={cat}
-                      type="button"
-                      onClick={() => setSelectedCategory(cat)}
-                      className={`px-3.5 py-1.5 text-xs font-medium rounded-md border transition-colors whitespace-nowrap ${
-                        active
-                          ? 'bg-[#0369A1] text-white border-[#0369A1]'
-                          : 'bg-white text-slate-700 border-[#CBE0EE] hover:bg-[#EFF7FC] hover:text-[#0F2740]'
-                      }`}
-                    >
-                      {cat}
-                    </button>
-                  );
-                })}
-              </div>
+              <AdvancedSearchPanel
+                filters={searchFilters}
+                categories={categories}
+                searchSettings={searchSettings}
+                resultCount={filteredBooks.length}
+                isSignedIn={Boolean(firebaseUser)}
+                searchHistory={searchHistory}
+                onChangeFilters={setSearchFilters}
+                onSubmitSearch={handleSubmitSearch}
+                onDeleteHistoryItem={handleDeleteSearchHistoryItem}
+                onClearHistory={handleClearSearchHistory}
+              />
 
               {/* Book Grid */}
               {!booksLoaded && books.length === 0 ? (
@@ -1615,19 +2400,47 @@ export default function App() {
                   ))}
                 </div>
               ) : filteredBooks.length === 0 ? (
-                <div className="bg-white border border-[#DCE7EE] rounded-xl p-12 text-center space-y-2">
+                <div className="bg-white border border-[#DCE7EE] rounded-xl p-12 text-center space-y-4">
                   <p className="text-base font-medium text-[#0F2740]">
                     Tidak ada buku yang cocok dengan pencarian Anda
                   </p>
                   <p className="text-sm text-slate-500">
-                    Coba ubah kata kunci atau pilih kategori Semua.
+                    Coba kata kunci atau topik populer berikut:
                   </p>
+                  {zeroResultSuggestions.length > 0 && (
+                    <div className="flex flex-wrap items-center justify-center gap-2">
+                      {zeroResultSuggestions.map((sug) => (
+                        <button
+                          key={sug}
+                          type="button"
+                          onClick={() => {
+                            setSearchFilters({ ...DEFAULT_SEARCH_FILTERS, query: sug });
+                            handleSubmitSearch(sug);
+                          }}
+                          className="px-3 py-1.5 text-xs font-medium text-[#0369A1] bg-[#EFF7FC] border border-[#CBE0EE] rounded-md hover:bg-[#E0F2FE]"
+                        >
+                          {sug}
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                  <div>
+                    <button
+                      type="button"
+                      onClick={() => setSearchFilters({ ...DEFAULT_SEARCH_FILTERS })}
+                      className="px-4 py-2 text-xs font-semibold text-white bg-[#0369A1] rounded-lg hover:bg-[#075985]"
+                    >
+                      Reset Semua Filter
+                    </button>
+                  </div>
                 </div>
               ) : (
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
                   {filteredBooks.map((book) => {
                     const activeLoan = activeLoanByBookId.get(book.id);
                     const isOut = book.availableCopies < 1;
+                    const isFav = myFavoriteBookIds.has(book.id);
+                    const rating = ratingSummaryByBookId.get(book.id);
 
                     return (
                       <article
@@ -1635,12 +2448,35 @@ export default function App() {
                         className="bg-white border border-[#DCE7EE] hover:border-[#93C5E8] rounded-xl overflow-hidden flex flex-col justify-between transition-colors"
                       >
                         <div>
-                          <div className="aspect-[3/4] bg-[#EFF7FC] border-b border-[#DCE7EE] overflow-hidden">
-                            <BookCoverImage
-                              src={book.coverUrl}
-                              title={book.title}
-                              author={book.author}
-                            />
+                          <div className="relative aspect-[3/4] bg-[#EFF7FC] border-b border-[#DCE7EE] overflow-hidden">
+                            <button
+                              type="button"
+                              onClick={() => setDetailBookId(book.id)}
+                              className="w-full h-full block text-left"
+                              aria-label={`Lihat detail ${book.title}`}
+                            >
+                              <BookCoverImage
+                                src={book.coverUrl}
+                                title={book.title}
+                                author={book.author}
+                              />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => handleToggleFavorite(book)}
+                              aria-label={
+                                isFav
+                                  ? `Hapus ${book.title} dari favorit`
+                                  : `Tambahkan ${book.title} ke favorit`
+                              }
+                              className={`absolute top-3 right-3 p-2 rounded-full border shadow-xs transition-colors ${
+                                isFav
+                                  ? 'bg-red-50 border-red-200 text-[#B91C1C]'
+                                  : 'bg-white/95 border-[#CBE0EE] text-slate-600 hover:text-[#B91C1C]'
+                              }`}
+                            >
+                              <Heart className={`w-4 h-4 ${isFav ? 'fill-[#B91C1C]' : ''}`} />
+                            </button>
                           </div>
 
                           <div className="p-5 space-y-2.5">
@@ -1649,13 +2485,26 @@ export default function App() {
                               <span className="text-[#0369A1] font-medium">{book.category}</span>
                               <span aria-hidden="true">·</span>
                               <span className="font-mono tabular-nums">{book.year}</span>
-                              <span aria-hidden="true">·</span>
-                              <span className="font-mono tabular-nums">{book.pageCount} hal</span>
+                              {rating && rating.count > 0 && (
+                                <>
+                                  <span aria-hidden="true">·</span>
+                                  <span className="inline-flex items-center gap-0.5 font-mono tabular-nums text-[#0F2740]">
+                                    <Star className="w-3 h-3 fill-amber-500 text-amber-500" />
+                                    {rating.avg.toFixed(1)}
+                                  </span>
+                                </>
+                              )}
                             </div>
 
-                            <h3 className="text-lg font-semibold text-[#0F2740] leading-snug">
-                              {book.title}
-                            </h3>
+                            <button
+                              type="button"
+                              onClick={() => setDetailBookId(book.id)}
+                              className="text-left block w-full"
+                            >
+                              <h3 className="text-lg font-semibold text-[#0F2740] hover:text-[#0369A1] leading-snug transition-colors">
+                                {book.title}
+                              </h3>
+                            </button>
                             <p className="text-xs font-medium text-slate-600">{book.author}</p>
                             <p className="text-sm text-slate-600 leading-relaxed line-clamp-3">
                               {book.synopsis}
@@ -1663,14 +2512,20 @@ export default function App() {
                           </div>
                         </div>
 
-                        <div className="px-5 pb-5 pt-2 space-y-3 border-t border-[#EBF2F7]">
+                        <div className="px-5 pb-5 pt-2 space-y-2.5 border-t border-[#EBF2F7]">
                           <div className="flex items-center justify-between text-xs font-mono tabular-nums">
                             <span className={isOut ? 'text-[#B91C1C]' : 'text-emerald-800'}>
                               {isOut
                                 ? 'Semua salinan dipinjam'
                                 : `Tersedia ${book.availableCopies}/${book.totalCopies}`}
                             </span>
-                            <span className="text-slate-400">PDF</span>
+                            <button
+                              type="button"
+                              onClick={() => setDetailBookId(book.id)}
+                              className="text-[#0369A1] font-sans font-medium hover:underline"
+                            >
+                              Detail
+                            </button>
                           </div>
 
                           {activeLoan ? (
@@ -1722,6 +2577,9 @@ export default function App() {
               books={books}
               loans={myLoans}
               notifications={myNotifications}
+              favoriteCount={myFavorites.length}
+              activeReservationCount={myActiveReservationCount}
+              completedReadingCount={myCompletedReadingCount}
               nowMs={nowMs}
               onOpenReader={(loan) => setReaderLoan(loan)}
               onReturnBook={handleReturnBook}
@@ -1731,6 +2589,50 @@ export default function App() {
           ) : (
             renderAuthView('login')
           ))}
+
+        {/* SECTION 2b: KOLEKSI FAVORIT */}
+        {activeNav === 'favorit' && (
+          <FavoritesView
+            isSignedIn={Boolean(firebaseUser)}
+            favorites={myFavorites}
+            books={books}
+            loading={Boolean(firebaseUser) && !favoritesLoaded}
+            onSignIn={() => navigate('login')}
+            onGoToCatalog={() => navigate('katalog')}
+            onRemoveFavorite={handleToggleFavorite}
+            onOpenDetail={(book) => setDetailBookId(book.id)}
+          />
+        )}
+
+        {/* SECTION 2c: RESERVASI BUKU */}
+        {activeNav === 'reservasi' && (
+          <ReservationsView
+            isSignedIn={Boolean(firebaseUser)}
+            reservations={myReservations}
+            books={books}
+            loading={Boolean(firebaseUser) && !reservationsLoaded}
+            onSignIn={() => navigate('login')}
+            onGoToCatalog={() => navigate('katalog')}
+            onCancelReservation={handleCancelReservation}
+            onOpenDetail={(book) => setDetailBookId(book.id)}
+          />
+        )}
+
+        {/* SECTION 2d: STATISTIK MEMBACA */}
+        {activeNav === 'statistik' && (
+          <ReadingStatsView
+            isSignedIn={Boolean(firebaseUser)}
+            isSuspended={isSuspended}
+            books={books}
+            readingList={myReadingList}
+            readingLogs={myReadingLogs}
+            loading={Boolean(firebaseUser) && !statsLoaded}
+            onSignIn={() => navigate('login')}
+            onUpdateReadingStatus={handleUpdateReadingStatus}
+            onLogReadingSession={handleLogReadingSession}
+            onDeleteReadingLog={handleDeleteReadingLog}
+          />
+        )}
 
         {/* SECTION 3: RAK PINJAMAN */}
         {activeNav === 'pinjaman' && (
@@ -1961,6 +2863,15 @@ export default function App() {
               loans={loans}
               members={members}
               notifications={notifications}
+              favorites={favorites}
+              reservations={reservations}
+              reviews={allVisibleReviews}
+              reviewReports={reviewReports}
+              categories={categories}
+              searchSettings={searchSettings}
+              searchAnalytics={searchAnalytics}
+              readingList={readingList}
+              readingLogs={readingLogs}
               onCreateBook={handleCreateBook}
               onUpdateBook={handleUpdateBook}
               onUpdateBookCopies={handleUpdateBookCopies}
@@ -1970,6 +2881,13 @@ export default function App() {
               onAdminReturnLoan={handleReturnBook}
               onUpdateMemberStatus={handleUpdateMemberStatus}
               onUpdateMemberRole={handleUpdateMemberRole}
+              onUpdateReservation={handleAdminUpdateReservation}
+              onModerateReview={handleAdminModerateReview}
+              onDeleteReview={handleDeleteReview}
+              onResolveReport={handleAdminResolveReport}
+              onSaveCategory={handleSaveCategory}
+              onDeleteCategory={handleDeleteCategory}
+              onSaveSearchSettings={handleSaveSearchSettings}
               onGoToAdminLogin={() => navigate('admin-login')}
             />
           ))}
@@ -1988,6 +2906,27 @@ export default function App() {
               className="hover:text-[#0369A1] transition-colors"
             >
               Katalog
+            </button>
+            <button
+              type="button"
+              onClick={() => navigate('favorit')}
+              className="hover:text-[#0369A1] transition-colors"
+            >
+              Favorit
+            </button>
+            <button
+              type="button"
+              onClick={() => navigate('reservasi')}
+              className="hover:text-[#0369A1] transition-colors"
+            >
+              Reservasi
+            </button>
+            <button
+              type="button"
+              onClick={() => navigate('statistik')}
+              className="hover:text-[#0369A1] transition-colors"
+            >
+              Statistik
             </button>
             <button
               type="button"
@@ -2013,6 +2952,42 @@ export default function App() {
           </div>
         </div>
       </footer>
+
+      {/* Book Detail Modal (Favorites, Reservations, Reading Shelf, Reviews) */}
+      <BookDetailModal
+        book={detailBook}
+        currentUserId={firebaseUser?.uid || null}
+        isSuspended={isSuspended}
+        isFavorite={detailBook ? myFavoriteBookIds.has(detailBook.id) : false}
+        favoriteCount={detailBook ? favoriteCountByBookId.get(detailBook.id) || 0 : 0}
+        activeLoan={detailBook ? activeLoanByBookId.get(detailBook.id) || null : null}
+        activeReservation={
+          detailBook ? activeReservationByBookId.get(detailBook.id) || null : null
+        }
+        readingEntry={
+          detailBook ? myReadingList.find((e) => e.bookId === detailBook.id) || null : null
+        }
+        reviews={
+          detailBook ? allVisibleReviews.filter((r) => r.bookId === detailBook.id) : []
+        }
+        myReports={
+          firebaseUser ? reviewReports.filter((r) => r.reporterId === firebaseUser.uid) : []
+        }
+        onClose={() => setDetailBookId(null)}
+        onRequireLogin={() => {
+          setDetailBookId(null);
+          navigate('login');
+        }}
+        onToggleFavorite={handleToggleFavorite}
+        onBorrowClick={(book) => setBorrowTarget(book)}
+        onOpenReader={(loan) => setReaderLoan(loan)}
+        onCreateReservation={handleCreateReservation}
+        onCancelReservation={handleCancelReservation}
+        onUpdateReadingStatus={handleUpdateReadingStatus}
+        onSaveReview={handleSaveReview}
+        onDeleteReview={handleDeleteReview}
+        onReportReview={handleReportReview}
+      />
 
       {/* Borrow Confirmation Modal */}
       <BorrowModal

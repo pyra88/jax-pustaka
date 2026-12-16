@@ -140,7 +140,7 @@ export function NotificationCenter({
       ) : (
         <div className="bg-white border border-[#DCE7EE] rounded-xl divide-y divide-[#E4EEF5] overflow-hidden">
           {filtered.map((notif) => {
-            const linkedLoan = loanMap.get(notif.loanId);
+            const linkedLoan = notif.loanId ? loanMap.get(notif.loanId) : undefined;
             const isOverdue = notif.type === 'overdue_auto' || notif.type === 'admin_reminder';
             const isActiveLoan = linkedLoan && linkedLoan.status !== 'returned';
 
@@ -168,7 +168,9 @@ export function NotificationCenter({
                           ? 'Peringatan Terlambat Otomatis'
                           : notif.type === 'admin_reminder'
                             ? 'Pengingat Admin'
-                            : 'Pengingat Jatuh Tempo'}
+                            : notif.type === 'reservation_update'
+                              ? 'Pembaruan Reservasi'
+                              : 'Pengingat Jatuh Tempo'}
                       </span>
                       <span aria-hidden="true" className="text-slate-300">
                         ·
