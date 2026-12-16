@@ -26,6 +26,7 @@ import { auth } from '../firebase';
 import { COVER_PRESETS } from '../seedBooks';
 import type {
   AccountStatus,
+  AchievementDefinition,
   AdminActivityLog,
   AdminTab,
   BadgeDefinition,
@@ -34,14 +35,24 @@ import type {
   BookRecommendation,
   BookReservation,
   BookReview,
+  BookshelfBookLink,
+  BuildingAssetItem,
+  BuildingFacility,
+  BuildingFloor,
+  BuildingRoom,
   CategoryConfig,
   ChallengeParticipant,
   DailyQuote,
+  DailyRewardDefinition,
+  DailyRewardSettings,
   FavoriteItem,
   LevelConfig,
+  LibraryBookshelf,
+  LibraryBuilding,
   LibraryNotification,
   LiteracyQuiz,
   Loan,
+  MemberAchievement,
   MemberReadingRoom,
   QuestParticipant,
   QuizAnswerEntry,
@@ -56,6 +67,7 @@ import type {
   ReservationStatus,
   ReviewModerationStatus,
   ReviewReport,
+  RewardClaimRecord,
   RoomDecorationItem,
   RoomTheme,
   SearchAnalytic,
@@ -95,6 +107,11 @@ import {
   AdminRoomDecorationsTab,
   AdminShelfAndSystemPanel,
 } from './AdminPhaseThreePanels';
+import {
+  Admin3DExplorerTab,
+  AdminAchievementsTab,
+  AdminDailyRewardsTab,
+} from './AdminPhaseFourPanels';
 
 interface AdminDashboardProps {
   firebaseUser: User | null;
@@ -249,6 +266,41 @@ interface AdminDashboardProps {
   onToggleDecoration: (item: RoomDecorationItem) => Promise<void>;
   onSaveTheme: (theme: Omit<RoomTheme, 'updatedAt'>) => Promise<void>;
   onSaveShelfConfig: (cfg: Omit<ShelfConfig, 'updatedAt'>) => Promise<void>;
+  // Phase 4 data & handlers
+  dailyRewardSettings: DailyRewardSettings;
+  dailyRewards: DailyRewardDefinition[];
+  rewardClaims: RewardClaimRecord[];
+  achievements: AchievementDefinition[];
+  memberAchievements: MemberAchievement[];
+  building3D: LibraryBuilding;
+  buildingFloors: BuildingFloor[];
+  buildingRooms: BuildingRoom[];
+  buildingFacilities: BuildingFacility[];
+  buildingShelves: LibraryBookshelf[];
+  buildingShelfLinks: BookshelfBookLink[];
+  buildingAssets: BuildingAssetItem[];
+  onSaveDailyRewardSettings: (cfg: Omit<DailyRewardSettings, 'updatedAt'>) => Promise<void>;
+  onSaveDailyReward: (item: Omit<DailyRewardDefinition, 'createdBy' | 'createdAt' | 'updatedAt'>) => Promise<void>;
+  onDeleteDailyReward: (id: string) => Promise<void>;
+  onSeedDailyRewards: () => Promise<void>;
+  onSaveAchievement: (item: Omit<AchievementDefinition, 'createdBy' | 'createdAt' | 'updatedAt'>) => Promise<void>;
+  onDeleteAchievement: (id: string) => Promise<void>;
+  onSeedAchievements: () => Promise<void>;
+  onSaveBuilding: (b: Omit<LibraryBuilding, 'updatedAt' | 'publishedAt'>) => Promise<void>;
+  onPublishBuilding: () => Promise<void>;
+  onSaveFloor: (f: BuildingFloor) => Promise<void>;
+  onDeleteFloor: (id: string) => Promise<void>;
+  onSaveRoom: (r: BuildingRoom) => Promise<void>;
+  onDeleteRoom: (id: string) => Promise<void>;
+  onSaveShelf: (s: LibraryBookshelf) => Promise<void>;
+  onDeleteShelf: (id: string) => Promise<void>;
+  onLinkShelfBook: (shelfId: string, bookId: string) => Promise<void>;
+  onUnlinkShelfBook: (linkId: string) => Promise<void>;
+  onSaveFacility: (f: BuildingFacility) => Promise<void>;
+  onDeleteFacility: (id: string) => Promise<void>;
+  onSaveAsset: (a: Omit<BuildingAssetItem, 'uploadedBy' | 'createdAt'>) => Promise<void>;
+  onDeleteAsset: (id: string) => Promise<void>;
+  onSeedDemoBuilding: () => Promise<void>;
   onOpenMemberProfile: () => void;
   onGoToAdminLogin: () => void;
 }
@@ -353,6 +405,40 @@ export function AdminDashboard({
   onToggleDecoration,
   onSaveTheme,
   onSaveShelfConfig,
+  dailyRewardSettings,
+  dailyRewards,
+  rewardClaims,
+  achievements,
+  memberAchievements,
+  building3D,
+  buildingFloors,
+  buildingRooms,
+  buildingFacilities,
+  buildingShelves,
+  buildingShelfLinks,
+  buildingAssets,
+  onSaveDailyRewardSettings,
+  onSaveDailyReward,
+  onDeleteDailyReward,
+  onSeedDailyRewards,
+  onSaveAchievement,
+  onDeleteAchievement,
+  onSeedAchievements,
+  onSaveBuilding,
+  onPublishBuilding,
+  onSaveFloor,
+  onDeleteFloor,
+  onSaveRoom,
+  onDeleteRoom,
+  onSaveShelf,
+  onDeleteShelf,
+  onLinkShelfBook,
+  onUnlinkShelfBook,
+  onSaveFacility,
+  onDeleteFacility,
+  onSaveAsset,
+  onDeleteAsset,
+  onSeedDemoBuilding,
   onOpenMemberProfile,
   onGoToAdminLogin,
 }: AdminDashboardProps) {
@@ -899,6 +985,41 @@ export function AdminDashboard({
                 {notifications.length}
               </p>
               <p className="text-[11px] text-slate-500">Otomatis &amp; pengingat admin</p>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3">
+            <div className="bg-[#EFF7FC]/70 border border-[#CBE0EE] rounded-xl p-3.5">
+              <p className="text-[11px] text-slate-600">Reservasi</p>
+              <p className="text-lg font-bold font-mono text-[#0F2740]">{reservations.length}</p>
+            </div>
+            <div className="bg-[#FAF6EE]/80 border border-[#E6DEC8] rounded-xl p-3.5">
+              <p className="text-[11px] text-slate-600">Ulasan Buku</p>
+              <p className="text-lg font-bold font-mono text-[#0F2740]">{reviews.length}</p>
+            </div>
+            <div className="bg-[#EFF7FC]/70 border border-[#CBE0EE] rounded-xl p-3.5">
+              <p className="text-[11px] text-slate-600">Challenge Aktif</p>
+              <p className="text-lg font-bold font-mono text-[#0369A1]">
+                {challenges.filter((c) => c.isActive && !c.isArchived).length}
+              </p>
+            </div>
+            <div className="bg-[#FAF6EE]/80 border border-[#E6DEC8] rounded-xl p-3.5">
+              <p className="text-[11px] text-slate-600">Quest Aktif</p>
+              <p className="text-lg font-bold font-mono text-[#0369A1]">
+                {quests.filter((q) => q.isActive && !q.isArchived).length}
+              </p>
+            </div>
+            <div className="bg-[#EFF7FC]/70 border border-[#CBE0EE] rounded-xl p-3.5">
+              <p className="text-[11px] text-slate-600">Klaim Daily Reward</p>
+              <p className="text-lg font-bold font-mono text-emerald-700">
+                {rewardClaims.filter((c) => c.status === 'claimed').length}
+              </p>
+            </div>
+            <div className="bg-[#FAF6EE]/80 border border-[#E6DEC8] rounded-xl p-3.5">
+              <p className="text-[11px] text-slate-600">Achievement / 3D</p>
+              <p className="text-lg font-bold font-mono text-[#B91C1C]">
+                {memberAchievements.length} / {buildingShelfLinks.length}
+              </p>
             </div>
           </div>
 
@@ -1777,13 +1898,52 @@ export function AdminDashboard({
         />
       )}
       {activeTab === 'achievement' && (
-        <AdminBadgesTab
+        <AdminAchievementsTab
+          achievements={achievements}
+          memberAchievements={memberAchievements}
+          onSaveAchievement={onSaveAchievement}
+          onDeleteAchievement={onDeleteAchievement}
+          onSeedDefaults={onSeedAchievements}
+        />
+      )}
+      {activeTab === 'daily-rewards' && (
+        <AdminDailyRewardsTab
+          settings={dailyRewardSettings}
+          rewards={dailyRewards}
+          claims={rewardClaims}
           badges={badges}
-          userBadges={userBadges}
-          onSaveBadge={onSaveBadge}
-          onDeleteBadge={onDeleteBadge}
-          onToggleBadge={onToggleBadge}
-          onSeedDefaultBadges={onSeedDefaultBadges}
+          decorations={roomDecorations}
+          onSaveSettings={onSaveDailyRewardSettings}
+          onSaveReward={onSaveDailyReward}
+          onDeleteReward={onDeleteDailyReward}
+          onSeedDefaults={onSeedDailyRewards}
+        />
+      )}
+      {activeTab === 'explorer-3d' && (
+        <Admin3DExplorerTab
+          building={building3D}
+          floors={buildingFloors}
+          rooms={buildingRooms}
+          facilities={buildingFacilities}
+          shelves={buildingShelves}
+          shelfLinks={buildingShelfLinks}
+          assets={buildingAssets}
+          books={books}
+          onSaveBuilding={onSaveBuilding}
+          onPublishBuilding={onPublishBuilding}
+          onSaveFloor={onSaveFloor}
+          onDeleteFloor={onDeleteFloor}
+          onSaveRoom={onSaveRoom}
+          onDeleteRoom={onDeleteRoom}
+          onSaveShelf={onSaveShelf}
+          onDeleteShelf={onDeleteShelf}
+          onLinkBook={onLinkShelfBook}
+          onUnlinkBook={onUnlinkShelfBook}
+          onSaveFacility={onSaveFacility}
+          onDeleteFacility={onDeleteFacility}
+          onSaveAsset={onSaveAsset}
+          onDeleteAsset={onDeleteAsset}
+          onSeedDemo={onSeedDemoBuilding}
         />
       )}
       {(activeTab === 'reading-room' || activeTab === 'dekorasi') && (

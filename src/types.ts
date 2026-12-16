@@ -75,7 +75,9 @@ export type NotificationType =
   | 'challenge_completed'
   | 'badge_earned'
   | 'quest_completed'
-  | 'level_up';
+  | 'level_up'
+  | 'daily_reward'
+  | 'achievement_earned';
 
 export interface LibraryNotification {
   id: string;
@@ -86,6 +88,7 @@ export interface LibraryNotification {
   reservationId?: string;
   challengeId?: string;
   badgeId?: string;
+  questId?: string;
   bookId: string;
   bookTitle: string;
   type: NotificationType;
@@ -298,6 +301,7 @@ export type NavSection =
   | 'quest'
   | 'level-xp'
   | 'reading-room'
+  | 'daily-rewards'
   | 'explorer-3d'
   | 'pinjaman'
   | 'notifikasi'
@@ -325,10 +329,12 @@ export type AdminTab =
   | 'quest'
   | 'level-xp'
   | 'achievement'
+  | 'daily-rewards'
   | 'kutipan'
   | 'buku-minggu-ini'
   | 'reading-room'
   | 'dekorasi'
+  | 'explorer-3d'
   | 'anggota'
   | 'notifikasi'
   | 'laporan'
@@ -710,6 +716,7 @@ export type XpSourceType =
   | 'review_written'
   | 'badge_earned'
   | 'achievement_completed'
+  | 'daily_reward'
   | 'admin_adjustment';
 
 export interface LevelConfig {
@@ -834,5 +841,269 @@ export interface AdminActivityLog {
   reason?: string;
   createdAt?: Timestamp;
 }
+
+/* =====================================================================
+ * PHASE 4 TYPES (FITUR 16–18: DAILY REWARDS, ACHIEVEMENT, 3D EXPLORER)
+ * ===================================================================== */
+
+// 16. Daily Rewards
+export type DailyRewardType = 'xp' | 'badge' | 'decoration' | 'collectible' | 'special';
+export type StreakResetPolicy = 'reset_to_1' | 'grace_1_day';
+
+export interface DailyRewardSettings {
+  id: string;
+  isActive: boolean;
+  resetHourWib: number; // 0..23 Asia/Jakarta
+  resetTimezone: 'Asia/Jakarta';
+  cycleLengthDays: number; // e.g. 7, 14, 30
+  streakResetPolicy: StreakResetPolicy;
+  updatedAt?: Timestamp;
+}
+
+export interface DailyRewardDefinition {
+  id: string;
+  dayNumber: number; // 1..30
+  title: string;
+  description: string;
+  rewardType: DailyRewardType;
+  rewardXp: number;
+  rewardBadgeId?: string;
+  rewardDecorationId?: string;
+  collectibleLabel?: string;
+  isSpecial: boolean;
+  streakRequired: number;
+  scheduledDate?: string;
+  isActive: boolean;
+  createdBy: string;
+  createdAt?: Timestamp;
+  updatedAt?: Timestamp;
+}
+
+export interface RewardClaimRecord {
+  id: string; // `${userId}_${jakartaDate}`
+  userId: string;
+  userName: string;
+  rewardId: string;
+  rewardTitle: string;
+  rewardType: DailyRewardType;
+  rewardXp: number;
+  rewardBadgeId?: string;
+  rewardDecorationId?: string;
+  collectibleLabel?: string;
+  dayNumber: number;
+  streakAfterClaim: number;
+  jakartaDate: string;
+  status: 'claimed' | 'failed';
+  errorNote?: string;
+  claimedAt?: Timestamp;
+}
+
+export interface StreakHistoryEntry {
+  date: string;
+  dayNumber: number;
+  streak: number;
+}
+
+export interface MemberRewardStreak {
+  userId: string;
+  userName: string;
+  currentStreak: number;
+  longestStreak: number;
+  totalClaims: number;
+  lastClaimDate: string;
+  streakHistory: StreakHistoryEntry[];
+  updatedAt?: Timestamp;
+}
+
+// 17. Achievement Collection
+export type AchievementCategory =
+  | 'membaca'
+  | 'kuis'
+  | 'quest'
+  | 'challenge'
+  | 'reward'
+  | 'eksplorasi'
+  | 'komunitas'
+  | 'spesial';
+
+export type AchievementRarity = 'umum' | 'langka' | 'epistem' | 'legendaris';
+
+export type AchievementRuleType =
+  | 'books_completed'
+  | 'pages_read'
+  | 'reviews_written'
+  | 'favorites_saved'
+  | 'quotes_saved'
+  | 'challenges_completed'
+  | 'quizzes_passed'
+  | 'quests_claimed'
+  | 'daily_claims'
+  | 'daily_streak'
+  | 'badges_earned'
+  | 'xp_total'
+  | 'room_decorated'
+  | 'explored_3d'
+  | 'distinct_categories';
+
+export interface AchievementDefinition {
+  id: string;
+  code: string;
+  title: string;
+  description: string;
+  category: AchievementCategory;
+  rarity: AchievementRarity;
+  ruleType: AchievementRuleType;
+  targetValue: number;
+  rewardXp: number;
+  rewardBadgeId?: string;
+  rewardDecorationId?: string;
+  iconName: BadgeIconName;
+  isHidden: boolean;
+  isActive: boolean;
+  createdBy: string;
+  createdAt?: Timestamp;
+  updatedAt?: Timestamp;
+}
+
+export interface MemberAchievement {
+  id: string; // `${userId}_${achievementId}`
+  userId: string;
+  userName: string;
+  achievementId: string;
+  achievementTitle: string;
+  category: AchievementCategory;
+  rarity: AchievementRarity;
+  rewardXp: number;
+  earnedAt?: Timestamp;
+}
+
+// 18. Tatang Lib 3D Explorer (Digital Twin)
+export type BuildingRoomCategory =
+  | 'ruang_baca'
+  | 'referensi'
+  | 'diskusi'
+  | 'koleksi'
+  | 'layanan'
+  | 'multimedia'
+  | 'opac'
+  | 'tangga'
+  | 'lift'
+  | 'lainnya';
+
+export interface BuildingChangeEntry {
+  summary: string;
+  actorName: string;
+  atIso: string;
+}
+
+export interface LibraryBuilding {
+  id: string;
+  name: string;
+  description: string;
+  isDemo: boolean;
+  status: 'draft' | 'published';
+  footprintWidth: number;
+  footprintDepth: number;
+  floorHeight: number;
+  wallColor: string;
+  accentColor: string;
+  roofStyle: 'flat_skylight' | 'gable_cozy' | 'open_cutaway';
+  coverAssetUrl?: string;
+  changeHistory?: BuildingChangeEntry[];
+  publishedAt?: Timestamp;
+  updatedBy: string;
+  updatedAt?: Timestamp;
+}
+
+export interface BuildingFloor {
+  id: string;
+  buildingId: string;
+  name: string;
+  description: string;
+  order: number;
+  elevationY: number;
+  width: number;
+  depth: number;
+  floorColor: string;
+  isVisible: boolean;
+}
+
+export interface BuildingRoom {
+  id: string;
+  buildingId: string;
+  floorId: string;
+  name: string;
+  description: string;
+  category: BuildingRoomCategory;
+  x: number;
+  z: number;
+  width: number;
+  depth: number;
+  color: string;
+  facilities: string[];
+  isVisible: boolean;
+}
+
+export interface BuildingFacility {
+  id: string;
+  buildingId: string;
+  floorId: string;
+  roomId?: string;
+  name: string;
+  description: string;
+  iconKey: string;
+  x: number;
+  z: number;
+  isActive: boolean;
+}
+
+export interface LibraryBookshelf {
+  id: string;
+  buildingId: string;
+  floorId: string;
+  roomId: string;
+  code: string;
+  name: string;
+  callNumberRange?: string;
+  x: number;
+  z: number;
+  rotationY: number;
+  width: number;
+  depth: number;
+  height: number;
+  color: string;
+  isVisible: boolean;
+}
+
+export interface BookshelfBookLink {
+  id: string;
+  buildingId: string;
+  shelfId: string;
+  bookId: string;
+  shelfSlot?: string;
+  updatedAt?: Timestamp;
+}
+
+export interface BuildingAssetItem {
+  id: string;
+  buildingId: string;
+  name: string;
+  assetType: 'building' | 'room' | 'shelf' | 'decoration' | 'texture';
+  fileUrl: string;
+  fileName: string;
+  mimeType: string;
+  uploadedBy: string;
+  createdAt?: Timestamp;
+}
+
+export interface Explorer3DUsageLog {
+  id: string;
+  userId: string;
+  eventType: 'visit_3d' | 'select_floor' | 'select_room' | 'select_shelf' | 'find_book';
+  targetId?: string;
+  activityDate: string;
+  createdAt?: Timestamp;
+}
+
 
 

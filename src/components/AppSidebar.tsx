@@ -15,6 +15,7 @@ import {
   Compass,
   FileText,
   Flame,
+  Gift,
   Heart,
   Home,
   LayoutDashboard,
@@ -58,6 +59,7 @@ export function buildMemberMenuGroups(opts: {
   activeLoanCount: number;
   unreadNotifCount: number;
   claimableQuestCount: number;
+  dailyRewardAvailable?: boolean;
 }): SidebarMenuGroup<NavSection | '__logout'>[] {
   const groups: SidebarMenuGroup<NavSection | '__logout'>[] = [
     {
@@ -101,6 +103,13 @@ export function buildMemberMenuGroups(opts: {
         { id: 'badge', label: 'Badge', icon: <Shield className="w-4 h-4" /> },
         { id: 'level-xp', label: 'Level dan XP', icon: <Zap className="w-4 h-4" /> },
         { id: 'achievement', label: 'Achievement Collection', icon: <Trophy className="w-4 h-4" /> },
+        {
+          id: 'daily-rewards',
+          label: 'Daily Rewards',
+          icon: <Gift className="w-4 h-4" />,
+          badge: opts.dailyRewardAvailable ? '!' : undefined,
+          tone: opts.dailyRewardAvailable ? 'danger' : 'default',
+        },
         { id: 'reading-room', label: 'My Reading Room', icon: <Armchair className="w-4 h-4" /> },
         { id: 'explorer-3d', label: 'Tatang Lib 3D Explorer', icon: <Compass className="w-4 h-4" /> },
       ],
@@ -207,6 +216,7 @@ export function buildAdminMenuGroups(opts: {
         { id: 'quest', label: 'Quest', icon: <Flame className="w-4 h-4" /> },
         { id: 'level-xp', label: 'Level dan XP', icon: <Zap className="w-4 h-4" /> },
         { id: 'achievement', label: 'Achievement', icon: <Trophy className="w-4 h-4" /> },
+        { id: 'daily-rewards', label: 'Daily Rewards', icon: <Gift className="w-4 h-4" /> },
       ],
     },
     {
@@ -216,6 +226,7 @@ export function buildAdminMenuGroups(opts: {
         { id: 'buku-minggu-ini', label: 'Book of the Week', icon: <Star className="w-4 h-4" /> },
         { id: 'reading-room', label: 'My Reading Room', icon: <Armchair className="w-4 h-4" /> },
         { id: 'dekorasi', label: 'Item Dekorasi', icon: <Paintbrush className="w-4 h-4" /> },
+        { id: 'explorer-3d', label: '3D Explorer', icon: <Compass className="w-4 h-4" /> },
       ],
     },
     {

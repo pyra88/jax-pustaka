@@ -167,7 +167,8 @@ service cloud.firestore {
         data.bookTitle is string && data.bookTitle.size() >= 1 && data.bookTitle.size() <= 200 &&
         data.type is string && data.type in [
           'overdue_auto', 'due_soon', 'admin_reminder', 'reservation_update',
-          'challenge_completed', 'badge_earned', 'quest_completed', 'level_up'
+          'challenge_completed', 'badge_earned', 'quest_completed', 'level_up',
+          'daily_reward', 'achievement_earned'
         ] &&
         data.title is string && data.title.size() >= 1 && data.title.size() <= 160 &&
         data.message is string && data.message.size() >= 1 && data.message.size() <= 600 &&
@@ -770,6 +771,16 @@ service cloud.firestore {
           ) ||
           (
             incoming().type == 'level_up' &&
+            isActiveUser() &&
+            incoming().userId == request.auth.uid
+          ) ||
+          (
+            incoming().type == 'daily_reward' &&
+            isActiveUser() &&
+            incoming().userId == request.auth.uid
+          ) ||
+          (
+            incoming().type == 'achievement_earned' &&
             isActiveUser() &&
             incoming().userId == request.auth.uid
           ) ||
@@ -1481,7 +1492,7 @@ service cloud.firestore {
         isValidId(data.id) &&
         data.sourceType is string && data.sourceType in [
           'book_completed', 'quiz_completed', 'challenge_completed', 'quest_completed',
-          'review_written', 'badge_earned', 'achievement_completed', 'admin_adjustment'
+          'review_written', 'badge_earned', 'achievement_completed', 'daily_reward', 'admin_adjustment'
         ] &&
         data.label is string && data.label.size() >= 1 && data.label.size() <= 120 &&
         data.points is int && data.points >= 0 && data.points <= 10000 &&
@@ -1498,7 +1509,7 @@ service cloud.firestore {
         data.userName is string && data.userName.size() >= 1 && data.userName.size() <= 120 &&
         data.sourceType is string && data.sourceType in [
           'book_completed', 'quiz_completed', 'challenge_completed', 'quest_completed',
-          'review_written', 'badge_earned', 'achievement_completed', 'admin_adjustment'
+          'review_written', 'badge_earned', 'achievement_completed', 'daily_reward', 'admin_adjustment'
         ] &&
         data.refId is string && data.refId.size() >= 1 && data.refId.size() <= 128 &&
         data.amount is int && data.amount >= -100000 && data.amount <= 100000 &&
@@ -1844,6 +1855,371 @@ service cloud.firestore {
         isAdmin() &&
         incoming().id == logId &&
         incoming().actorId == request.auth.uid &&
+        incoming().createdAt == request.time;
+      allow update, delete: if false;
+    }
+
+    // =========================================================================
+    // PHASE 4 VALIDATORS & RULES (Fitur 16–18)
+    // =========================================================================
+
+    function isValidDailyRewardSettings(data) {
+      return data.keys().hasAll([
+          'id', 'isActive', 'resetHourWib', 'resetTimezone',
+          'cycleLengthDays', 'streakResetPolicy', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'id', 'isActive', 'resetHourWib', 'resetTimezone',
+          'cycleLengthDays', 'streakResetPolicy', 'updatedAt'
+        ]) &&
+        data.id == 'default' &&
+        data.isActive is bool &&
+        data.resetHourWib is int && data.resetHourWib >= 0 && data.resetHourWib <= 23 &&
+        data.resetTimezone == 'Asia/Jakarta' &&
+        data.cycleLengthDays is int && data.cycleLengthDays >= 1 && data.cycleLengthDays <= 30 &&
+        data.streakResetPolicy is string && data.streakResetPolicy in ['reset_to_1', 'grace_1_day'] &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidDailyRewardDefinition(data) {
+      return data.keys().hasAll([
+          'id', 'dayNumber', 'title', 'description', 'rewardType',
+          'rewardXp', 'isSpecial', 'streakRequired', 'isActive',
+          'createdBy', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'id', 'dayNumber', 'title', 'description', 'rewardType',
+          'rewardXp', 'rewardBadgeId', 'rewardDecorationId', 'collectibleLabel',
+          'isSpecial', 'streakRequired', 'scheduledDate', 'isActive',
+          'createdBy', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidId(data.id) &&
+        data.dayNumber is int && data.dayNumber >= 1 && data.dayNumber <= 30 &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 140 &&
+        data.description is string && data.description.size() <= 400 &&
+        data.rewardType is string && data.rewardType in ['xp', 'badge', 'decoration', 'collectible', 'special'] &&
+        data.rewardXp is int && data.rewardXp >= 0 && data.rewardXp <= 100000 &&
+        (!('rewardBadgeId' in data) || isValidId(data.rewardBadgeId)) &&
+        (!('rewardDecorationId' in data) || isValidId(data.rewardDecorationId)) &&
+        (!('collectibleLabel' in data) || (data.collectibleLabel is string && data.collectibleLabel.size() <= 120)) &&
+        (!('scheduledDate' in data) || (data.scheduledDate is string && data.scheduledDate.size() <= 20)) &&
+        data.isSpecial is bool &&
+        data.streakRequired is int && data.streakRequired >= 0 && data.streakRequired <= 365 &&
+        data.isActive is bool &&
+        isValidId(data.createdBy) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidRewardClaimRecord(data) {
+      return data.keys().hasAll([
+          'id', 'userId', 'userName', 'rewardId', 'rewardTitle', 'rewardType',
+          'rewardXp', 'dayNumber', 'streakAfterClaim', 'jakartaDate', 'status', 'claimedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'id', 'userId', 'userName', 'rewardId', 'rewardTitle', 'rewardType',
+          'rewardXp', 'rewardBadgeId', 'rewardDecorationId', 'collectibleLabel',
+          'dayNumber', 'streakAfterClaim', 'jakartaDate', 'status', 'errorNote', 'claimedAt'
+        ]) &&
+        isValidId(data.id) &&
+        isValidId(data.userId) &&
+        data.userName is string && data.userName.size() >= 1 && data.userName.size() <= 120 &&
+        isValidId(data.rewardId) &&
+        data.rewardTitle is string && data.rewardTitle.size() >= 1 && data.rewardTitle.size() <= 140 &&
+        data.rewardType is string && data.rewardType in ['xp', 'badge', 'decoration', 'collectible', 'special'] &&
+        data.rewardXp is int && data.rewardXp >= 0 && data.rewardXp <= 100000 &&
+        (!('rewardBadgeId' in data) || isValidId(data.rewardBadgeId)) &&
+        (!('rewardDecorationId' in data) || isValidId(data.rewardDecorationId)) &&
+        (!('collectibleLabel' in data) || (data.collectibleLabel is string && data.collectibleLabel.size() <= 120)) &&
+        (!('errorNote' in data) || (data.errorNote is string && data.errorNote.size() <= 300)) &&
+        data.dayNumber is int && data.dayNumber >= 1 && data.dayNumber <= 30 &&
+        data.streakAfterClaim is int && data.streakAfterClaim >= 1 && data.streakAfterClaim <= 10000 &&
+        data.jakartaDate is string && data.jakartaDate.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$') &&
+        data.status is string && data.status in ['claimed', 'failed'] &&
+        data.claimedAt is timestamp;
+    }
+
+    function isValidMemberRewardStreak(data) {
+      return data.keys().hasAll([
+          'userId', 'userName', 'currentStreak', 'longestStreak',
+          'totalClaims', 'lastClaimDate', 'streakHistory', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'userId', 'userName', 'currentStreak', 'longestStreak',
+          'totalClaims', 'lastClaimDate', 'streakHistory', 'updatedAt'
+        ]) &&
+        isValidId(data.userId) &&
+        data.userName is string && data.userName.size() >= 1 && data.userName.size() <= 120 &&
+        data.currentStreak is int && data.currentStreak >= 0 && data.currentStreak <= 10000 &&
+        data.longestStreak is int && data.longestStreak >= 0 && data.longestStreak <= 10000 &&
+        data.totalClaims is int && data.totalClaims >= 0 && data.totalClaims <= 100000 &&
+        data.lastClaimDate is string && data.lastClaimDate.size() <= 20 &&
+        data.streakHistory is list && data.streakHistory.size() <= 60 &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidAchievementDefinition(data) {
+      return data.keys().hasAll([
+          'id', 'code', 'title', 'description', 'category', 'rarity', 'ruleType',
+          'targetValue', 'rewardXp', 'iconName', 'isHidden', 'isActive',
+          'createdBy', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'id', 'code', 'title', 'description', 'category', 'rarity', 'ruleType',
+          'targetValue', 'rewardXp', 'rewardBadgeId', 'rewardDecorationId',
+          'iconName', 'isHidden', 'isActive', 'createdBy', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidId(data.id) &&
+        data.code is string && data.code.size() >= 1 && data.code.size() <= 64 &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 120 &&
+        data.description is string && data.description.size() <= 400 &&
+        data.category is string && data.category in [
+          'membaca', 'kuis', 'quest', 'challenge', 'reward', 'eksplorasi', 'komunitas', 'spesial'
+        ] &&
+        data.rarity is string && data.rarity in ['umum', 'langka', 'epistem', 'legendaris'] &&
+        data.ruleType is string && data.ruleType in [
+          'books_completed', 'pages_read', 'reviews_written', 'favorites_saved',
+          'quotes_saved', 'challenges_completed', 'quizzes_passed', 'quests_claimed',
+          'daily_claims', 'daily_streak', 'badges_earned', 'xp_total',
+          'room_decorated', 'explored_3d', 'distinct_categories'
+        ] &&
+        data.targetValue is int && data.targetValue >= 1 && data.targetValue <= 1000000 &&
+        data.rewardXp is int && data.rewardXp >= 0 && data.rewardXp <= 100000 &&
+        (!('rewardBadgeId' in data) || isValidId(data.rewardBadgeId)) &&
+        (!('rewardDecorationId' in data) || isValidId(data.rewardDecorationId)) &&
+        data.iconName is string && data.iconName in [
+          'book', 'award', 'trophy', 'flame', 'compass', 'star', 'sparkles', 'shield', 'crown', 'pen'
+        ] &&
+        data.isHidden is bool &&
+        data.isActive is bool &&
+        isValidId(data.createdBy) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidMemberAchievement(data) {
+      return data.keys().hasAll([
+          'id', 'userId', 'userName', 'achievementId', 'achievementTitle',
+          'category', 'rarity', 'rewardXp', 'earnedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'id', 'userId', 'userName', 'achievementId', 'achievementTitle',
+          'category', 'rarity', 'rewardXp', 'earnedAt'
+        ]) &&
+        isValidId(data.id) &&
+        isValidId(data.userId) &&
+        data.userName is string && data.userName.size() >= 1 && data.userName.size() <= 120 &&
+        isValidId(data.achievementId) &&
+        data.achievementTitle is string && data.achievementTitle.size() >= 1 && data.achievementTitle.size() <= 120 &&
+        data.category is string && data.category in [
+          'membaca', 'kuis', 'quest', 'challenge', 'reward', 'eksplorasi', 'komunitas', 'spesial'
+        ] &&
+        data.rarity is string && data.rarity in ['umum', 'langka', 'epistem', 'legendaris'] &&
+        data.rewardXp is int && data.rewardXp >= 0 && data.rewardXp <= 100000 &&
+        data.earnedAt is timestamp;
+    }
+
+    function isValidLibraryBuilding(data) {
+      return data.keys().hasAll([
+          'id', 'name', 'description', 'isDemo', 'status',
+          'footprintWidth', 'footprintDepth', 'floorHeight',
+          'wallColor', 'accentColor', 'roofStyle', 'updatedBy', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'id', 'name', 'description', 'isDemo', 'status',
+          'footprintWidth', 'footprintDepth', 'floorHeight',
+          'wallColor', 'accentColor', 'roofStyle',
+          'coverAssetUrl', 'changeHistory', 'publishedAt', 'updatedBy', 'updatedAt'
+        ]) &&
+        isValidId(data.id) &&
+        data.name is string && data.name.size() >= 1 && data.name.size() <= 160 &&
+        data.description is string && data.description.size() <= 600 &&
+        data.isDemo is bool &&
+        data.status is string && data.status in ['draft', 'published'] &&
+        data.footprintWidth is number && data.footprintWidth >= 6 && data.footprintWidth <= 200 &&
+        data.footprintDepth is number && data.footprintDepth >= 6 && data.footprintDepth <= 200 &&
+        data.floorHeight is number && data.floorHeight >= 2 && data.floorHeight <= 20 &&
+        data.wallColor is string && data.wallColor.size() <= 20 &&
+        data.accentColor is string && data.accentColor.size() <= 20 &&
+        data.roofStyle is string && data.roofStyle in ['flat_skylight', 'gable_cozy', 'open_cutaway'] &&
+        (!('coverAssetUrl' in data) || (data.coverAssetUrl is string && data.coverAssetUrl.size() <= 500)) &&
+        (!('changeHistory' in data) || (data.changeHistory is list && data.changeHistory.size() <= 25)) &&
+        (!('publishedAt' in data) || data.publishedAt is timestamp) &&
+        isValidId(data.updatedBy) &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidExplorer3DUsageLog(data) {
+      return data.keys().hasAll(['id', 'userId', 'eventType', 'activityDate', 'createdAt']) &&
+        data.keys().hasOnly(['id', 'userId', 'eventType', 'targetId', 'activityDate', 'createdAt']) &&
+        isValidId(data.id) &&
+        isValidId(data.userId) &&
+        data.eventType is string && data.eventType in [
+          'visit_3d', 'select_floor', 'select_room', 'select_shelf', 'find_book'
+        ] &&
+        (!('targetId' in data) || (data.targetId is string && data.targetId.size() <= 120)) &&
+        data.activityDate is string && data.activityDate.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$') &&
+        data.createdAt is timestamp;
+    }
+
+    // 16a. PENGATURAN DAILY REWARDS
+    match /dailyRewardSettings/{cfgId} {
+      allow get: if cfgId == 'default';
+      allow list: if true;
+      allow create, update: if cfgId == 'default' &&
+        isAdmin() &&
+        isValidDailyRewardSettings(incoming()) &&
+        incoming().updatedAt == request.time;
+      allow delete: if false;
+    }
+
+    // 16b. DEFINISI DAILY REWARDS
+    match /dailyRewards/{rewardId} {
+      allow get: if isValidId(rewardId);
+      allow list: if true;
+      allow create: if isValidId(rewardId) &&
+        isAdmin() &&
+        isValidDailyRewardDefinition(incoming()) &&
+        incoming().id == rewardId &&
+        incoming().createdBy == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isValidId(rewardId) &&
+        isAdmin() &&
+        isValidDailyRewardDefinition(incoming()) &&
+        incoming().id == existing().id &&
+        incoming().createdBy == existing().createdBy &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time;
+      allow delete: if isValidId(rewardId) && isAdmin();
+    }
+
+    // 16c. RIWAYAT KLAIM DAILY REWARDS (ID deterministik ${uid}_${jakartaDate})
+    match /rewardClaims/{claimId} {
+      allow get: if isSignedIn() && isValidId(claimId) && (existing().userId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (resource.data.userId == request.auth.uid || isAdmin());
+      allow create: if isSignedIn() &&
+        isValidId(claimId) &&
+        isActiveUser() &&
+        isValidRewardClaimRecord(incoming()) &&
+        incoming().id == claimId &&
+        incoming().userId == request.auth.uid &&
+        claimId == incoming().userId + '_' + incoming().jakartaDate &&
+        incoming().claimedAt == request.time;
+      allow update: if false;
+      allow delete: if isValidId(claimId) && isAdmin();
+    }
+
+    // 16d. STREAK HARIAN ANGGOTA
+    match /memberRewardStreaks/{userId} {
+      allow get: if isSignedIn() && isValidId(userId) && (userId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (resource.data.userId == request.auth.uid || isAdmin());
+      allow create, update: if isSignedIn() &&
+        isValidId(userId) &&
+        isActiveUser() &&
+        userId == request.auth.uid &&
+        isValidMemberRewardStreak(incoming()) &&
+        incoming().userId == request.auth.uid &&
+        incoming().updatedAt == request.time;
+      allow delete: if isValidId(userId) && isAdmin();
+    }
+
+    // 17a. DEFINISI ACHIEVEMENT
+    match /achievements/{achievementId} {
+      allow get: if isValidId(achievementId);
+      allow list: if true;
+      allow create: if isValidId(achievementId) &&
+        isAdmin() &&
+        isValidAchievementDefinition(incoming()) &&
+        incoming().id == achievementId &&
+        incoming().createdBy == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isValidId(achievementId) &&
+        isAdmin() &&
+        isValidAchievementDefinition(incoming()) &&
+        incoming().id == existing().id &&
+        incoming().createdBy == existing().createdBy &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time;
+      allow delete: if isValidId(achievementId) && isAdmin();
+    }
+
+    // 17b. PEROLEHAN ACHIEVEMENT ANGGOTA (ID deterministik ${uid}_${achievementId})
+    match /memberAchievements/{maId} {
+      allow get: if isSignedIn() && isValidId(maId) && (existing().userId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (resource.data.userId == request.auth.uid || isAdmin());
+      allow create: if isSignedIn() &&
+        isValidId(maId) &&
+        isActiveUser() &&
+        isValidMemberAchievement(incoming()) &&
+        incoming().id == maId &&
+        incoming().userId == request.auth.uid &&
+        maId == incoming().userId + '_' + incoming().achievementId &&
+        incoming().earnedAt == request.time;
+      allow update: if false;
+      allow delete: if isValidId(maId) && isAdmin();
+    }
+
+    // 18a. TATANG LIB 3D EXPLORER — GEDUNG, LANTAI, RUANGAN, FASILITAS, RAK, ASET
+    match /buildings/{buildingId} {
+      allow get: if isValidId(buildingId);
+      allow list: if true;
+      allow create, update: if isValidId(buildingId) &&
+        isAdmin() &&
+        isValidLibraryBuilding(incoming()) &&
+        incoming().id == buildingId &&
+        incoming().updatedBy == request.auth.uid &&
+        incoming().updatedAt == request.time;
+      allow delete: if isValidId(buildingId) && isAdmin();
+    }
+
+    match /buildingFloors/{floorId} {
+      allow get: if isValidId(floorId);
+      allow list: if true;
+      allow create, update, delete: if isValidId(floorId) && isAdmin();
+    }
+
+    match /buildingRooms/{roomId} {
+      allow get: if isValidId(roomId);
+      allow list: if true;
+      allow create, update, delete: if isValidId(roomId) && isAdmin();
+    }
+
+    match /buildingFacilities/{facilityId} {
+      allow get: if isValidId(facilityId);
+      allow list: if true;
+      allow create, update, delete: if isValidId(facilityId) && isAdmin();
+    }
+
+    match /bookshelves/{shelfId} {
+      allow get: if isValidId(shelfId);
+      allow list: if true;
+      allow create, update, delete: if isValidId(shelfId) && isAdmin();
+    }
+
+    match /bookshelfBooks/{linkId} {
+      allow get: if isValidId(linkId);
+      allow list: if true;
+      allow create, update, delete: if isValidId(linkId) && isAdmin();
+    }
+
+    match /buildingAssets/{assetId} {
+      allow get: if isValidId(assetId);
+      allow list: if true;
+      allow create, update, delete: if isValidId(assetId) && isAdmin();
+    }
+
+    // 18b. LOG PENGGUNAAN 3D EXPLORER
+    match /explorer3dLogs/{logId} {
+      allow get: if isSignedIn() && isValidId(logId) && (existing().userId == request.auth.uid || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isSignedIn() &&
+        isValidId(logId) &&
+        isActiveUser() &&
+        isValidExplorer3DUsageLog(incoming()) &&
+        incoming().id == logId &&
+        incoming().userId == request.auth.uid &&
         incoming().createdAt == request.time;
       allow update, delete: if false;
     }

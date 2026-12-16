@@ -77,6 +77,7 @@ export const XP_SOURCE_LABELS: Record<XpSourceType, string> = {
   review_written: 'Ulasan Buku',
   badge_earned: 'Badge Baru',
   achievement_completed: 'Achievement',
+  daily_reward: 'Daily Rewards',
   admin_adjustment: 'Koreksi Admin',
 };
 

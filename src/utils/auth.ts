@@ -77,6 +77,7 @@ export const NAV_PATHS: Record<NavSection, string> = {
   quest: '/quest',
   'level-xp': '/level-xp',
   'reading-room': '/reading-room',
+  'daily-rewards': '/daily-rewards',
   'explorer-3d': '/explorer-3d',
   pinjaman: '/pinjaman',
   notifikasi: '/notifikasi',
@@ -144,6 +145,10 @@ export function getNavFromPath(pathname: string): NavSection {
     case '/reading-room':
     case '/my-reading-room':
       return 'reading-room';
+    case '/daily-rewards':
+    case '/hadiah-harian':
+    case '/rewards':
+      return 'daily-rewards';
     case '/explorer-3d':
     case '/3d-explorer':
       return 'explorer-3d';

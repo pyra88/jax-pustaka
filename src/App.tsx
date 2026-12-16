@@ -57,6 +57,7 @@ import {
   buildMemberMenuGroups,
   TatangLibLogo,
 } from './components/AppSidebar';
+import { AchievementCollectionView } from './components/AchievementCollectionView';
 import { AuthView, type AuthMode } from './components/AuthView';
 import { BadgesView } from './components/BadgesView';
 import { BookCoverImage } from './components/BookCoverImage';
@@ -64,6 +65,7 @@ import { BookDetailModal } from './components/BookDetailModal';
 import { BookOfTheWeekBanner, BookOfTheWeekView } from './components/BookOfTheWeekView';
 import { BorrowModal } from './components/BorrowModal';
 import { ChallengesView } from './components/ChallengesView';
+import { DailyRewardsView } from './components/DailyRewardsView';
 import { FavoritesView } from './components/FavoritesView';
 import { LevelXpView } from './components/LevelXpView';
 import { LibraryExplorer3DView } from './components/LibraryExplorer3DView';
@@ -109,9 +111,21 @@ import {
   DEFAULT_SHELF_CONFIG,
   DEFAULT_XP_RULES,
 } from './seedPhaseThree';
+import {
+  DEFAULT_ACHIEVEMENTS,
+  DEFAULT_DAILY_REWARD_SETTINGS,
+  DEFAULT_DAILY_REWARDS,
+  DEMO_BUILDING,
+  DEMO_FACILITIES,
+  DEMO_FLOORS,
+  DEMO_ROOMS,
+  DEMO_SHELF_LINKS,
+  DEMO_SHELVES,
+} from './seedPhaseFour';
 import { OperationType } from './types';
 import type {
   AccountStatus,
+  AchievementDefinition,
   AdminActivityLog,
   AdminTab,
   AdvancedSearchFilters,
@@ -122,16 +136,27 @@ import type {
   BookRecommendation,
   BookReservation,
   BookReview,
+  BookshelfBookLink,
+  BuildingAssetItem,
+  BuildingFacility,
+  BuildingFloor,
+  BuildingRoom,
   CategoryConfig,
   ChallengeParticipant,
   DailyQuote,
+  DailyRewardDefinition,
+  DailyRewardSettings,
   FavoriteItem,
   LevelConfig,
+  LibraryBookshelf,
+  LibraryBuilding,
   LibraryNotification,
   LiteracyQuiz,
   Loan,
+  MemberAchievement,
   MemberInventoryItem,
   MemberReadingRoom,
+  MemberRewardStreak,
   NavSection,
   PersonalShelfPrefs,
   PlacedDecoration,
@@ -153,6 +178,7 @@ import type {
   ReservationStatus,
   ReviewModerationStatus,
   ReviewReport,
+  RewardClaimRecord,
   RoomDecorationItem,
   RoomTheme,
   SearchAnalytic,
@@ -205,6 +231,12 @@ import {
   gradeQuizLocally,
   type QuestProgressContext,
 } from './utils/phaseThree';
+import {
+  computeNextStreak,
+  getJakartaDateParts,
+  hasClaimedOnDate,
+  type AchievementProgressCtx,
+} from './utils/phaseFour';
 import { RESERVATION_STATUS_META, todayIsoDate } from './utils/readingStats';
 
 function stripUndefined<T extends Record<string, unknown>>(obj: T): Record<string, unknown> {
@@ -229,6 +261,9 @@ const EXPLORABLE_AREAS = new Set<NavSection>([
   'pinjaman',
   'notifikasi',
   'profil',
+  'daily-rewards',
+  'achievement',
+  'explorer-3d',
 ]);
 
 interface ServerAuthMe {
@@ -313,6 +348,22 @@ export default function App() {
     levelName: string;
     rewardLabel?: string;
   } | null>(null);
+
+  // Phase 4 State (Daily Rewards, Achievement Collection, 3D Explorer)
+  const [rawDailyRewardSettings, setRawDailyRewardSettings] =
+    useState<DailyRewardSettings | null>(null);
+  const [rawDailyRewards, setRawDailyRewards] = useState<DailyRewardDefinition[]>([]);
+  const [rewardClaims, setRewardClaims] = useState<RewardClaimRecord[]>([]);
+  const [myRewardStreak, setMyRewardStreak] = useState<MemberRewardStreak | null>(null);
+  const [rawAchievements, setRawAchievements] = useState<AchievementDefinition[]>([]);
+  const [memberAchievements, setMemberAchievements] = useState<MemberAchievement[]>([]);
+  const [rawBuildings, setRawBuildings] = useState<LibraryBuilding[]>([]);
+  const [rawBuildingFloors, setRawBuildingFloors] = useState<BuildingFloor[]>([]);
+  const [rawBuildingRooms, setRawBuildingRooms] = useState<BuildingRoom[]>([]);
+  const [rawBuildingFacilities, setRawBuildingFacilities] = useState<BuildingFacility[]>([]);
+  const [rawBookshelves, setRawBookshelves] = useState<LibraryBookshelf[]>([]);
+  const [rawBookshelfLinks, setRawBookshelfLinks] = useState<BookshelfBookLink[]>([]);
+  const [buildingAssets, setBuildingAssets] = useState<BuildingAssetItem[]>([]);
 
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
@@ -924,6 +975,60 @@ export default function App() {
     };
   }, [authReady, firebaseUser, isAdmin]);
 
+  // 4d. Phase 4 User & Admin Subscriptions
+  useEffect(() => {
+    if (!authReady || !firebaseUser) {
+      setRewardClaims([]);
+      setMyRewardStreak(null);
+      setMemberAchievements([]);
+      return;
+    }
+
+    const qClaims = isAdmin
+      ? query(collection(db, 'rewardClaims'), limit(500))
+      : query(collection(db, 'rewardClaims'), where('userId', '==', firebaseUser.uid), limit(150));
+    const unsubClaims = onSnapshot(
+      qClaims,
+      (snap) => {
+        const items = snap.docs.map((d) => d.data() as RewardClaimRecord);
+        items.sort((a, b) => toMillis(b.claimedAt) - toMillis(a.claimedAt));
+        setRewardClaims(items);
+      },
+      () => {}
+    );
+
+    const unsubStreak = onSnapshot(
+      doc(db, 'memberRewardStreaks', firebaseUser.uid),
+      (snap) => {
+        setMyRewardStreak(snap.exists() ? (snap.data() as MemberRewardStreak) : null);
+      },
+      () => {}
+    );
+
+    const qAchEarned = isAdmin
+      ? query(collection(db, 'memberAchievements'), limit(500))
+      : query(
+          collection(db, 'memberAchievements'),
+          where('userId', '==', firebaseUser.uid),
+          limit(150)
+        );
+    const unsubAchEarned = onSnapshot(
+      qAchEarned,
+      (snap) => {
+        const items = snap.docs.map((d) => d.data() as MemberAchievement);
+        items.sort((a, b) => toMillis(b.earnedAt) - toMillis(a.earnedAt));
+        setMemberAchievements(items);
+      },
+      () => {}
+    );
+
+    return () => {
+      unsubClaims();
+      unsubStreak();
+      unsubAchEarned();
+    };
+  }, [authReady, firebaseUser, isAdmin]);
+
   // 4b. Public subscriptions for approved reviews, categories, search settings, and Phase 2 public data
   useEffect(() => {
     const unsubPubReviews = onSnapshot(
@@ -1045,6 +1150,60 @@ export default function App() {
       () => {}
     );
 
+    // Phase 4 Public Collections (Daily Rewards, Achievements, 3D Digital Twin)
+    const unsubDrSettings = onSnapshot(
+      doc(db, 'dailyRewardSettings', 'default'),
+      (s) => {
+        if (s.exists()) setRawDailyRewardSettings(s.data() as DailyRewardSettings);
+      },
+      () => {}
+    );
+    const unsubDrRewards = onSnapshot(
+      query(collection(db, 'dailyRewards'), limit(60)),
+      (s) => setRawDailyRewards(s.docs.map((d) => d.data() as DailyRewardDefinition)),
+      () => {}
+    );
+    const unsubAchievements = onSnapshot(
+      query(collection(db, 'achievements'), limit(120)),
+      (s) => setRawAchievements(s.docs.map((d) => d.data() as AchievementDefinition)),
+      () => {}
+    );
+    const unsubBuildings = onSnapshot(
+      query(collection(db, 'buildings'), limit(20)),
+      (s) => setRawBuildings(s.docs.map((d) => d.data() as LibraryBuilding)),
+      () => {}
+    );
+    const unsubFloors = onSnapshot(
+      query(collection(db, 'buildingFloors'), limit(40)),
+      (s) => setRawBuildingFloors(s.docs.map((d) => d.data() as BuildingFloor)),
+      () => {}
+    );
+    const unsubRooms = onSnapshot(
+      query(collection(db, 'buildingRooms'), limit(120)),
+      (s) => setRawBuildingRooms(s.docs.map((d) => d.data() as BuildingRoom)),
+      () => {}
+    );
+    const unsubFacilities = onSnapshot(
+      query(collection(db, 'buildingFacilities'), limit(120)),
+      (s) => setRawBuildingFacilities(s.docs.map((d) => d.data() as BuildingFacility)),
+      () => {}
+    );
+    const unsubShelves = onSnapshot(
+      query(collection(db, 'bookshelves'), limit(200)),
+      (s) => setRawBookshelves(s.docs.map((d) => d.data() as LibraryBookshelf)),
+      () => {}
+    );
+    const unsubShelfLinks = onSnapshot(
+      query(collection(db, 'bookshelfBooks'), limit(500)),
+      (s) => setRawBookshelfLinks(s.docs.map((d) => d.data() as BookshelfBookLink)),
+      () => {}
+    );
+    const unsubBuildingAssets = onSnapshot(
+      query(collection(db, 'buildingAssets'), limit(100)),
+      (s) => setBuildingAssets(s.docs.map((d) => d.data() as BuildingAssetItem)),
+      () => {}
+    );
+
     return () => {
       unsubPubReviews();
       unsubCategories();
@@ -1061,6 +1220,16 @@ export default function App() {
       unsubDecos();
       unsubThemes();
       unsubShelfCfg();
+      unsubDrSettings();
+      unsubDrRewards();
+      unsubAchievements();
+      unsubBuildings();
+      unsubFloors();
+      unsubRooms();
+      unsubFacilities();
+      unsubShelves();
+      unsubShelfLinks();
+      unsubBuildingAssets();
     };
   }, []);
 
@@ -2772,6 +2941,555 @@ export default function App() {
     });
   };
 
+  /* =====================================================================
+   * PHASE 4 HANDLERS (Daily Rewards, Achievement Collection, 3D Explorer)
+   * ===================================================================== */
+  const dailyRewardSettings = useMemo<DailyRewardSettings>(
+    () => rawDailyRewardSettings || (DEFAULT_DAILY_REWARD_SETTINGS as DailyRewardSettings),
+    [rawDailyRewardSettings]
+  );
+  const dailyRewards = useMemo<DailyRewardDefinition[]>(
+    () =>
+      rawDailyRewards.length > 0
+        ? rawDailyRewards
+        : (DEFAULT_DAILY_REWARDS as DailyRewardDefinition[]),
+    [rawDailyRewards]
+  );
+  const achievements = useMemo<AchievementDefinition[]>(
+    () =>
+      rawAchievements.length > 0
+        ? rawAchievements
+        : (DEFAULT_ACHIEVEMENTS as AchievementDefinition[]),
+    [rawAchievements]
+  );
+  const activeBuilding3D = useMemo<LibraryBuilding>(
+    () => rawBuildings[0] || (DEMO_BUILDING as LibraryBuilding),
+    [rawBuildings]
+  );
+  const hasRealBuilding = rawBuildings.length > 0;
+  const effectiveBuildingFloors = useMemo<BuildingFloor[]>(
+    () =>
+      hasRealBuilding
+        ? rawBuildingFloors.filter((f) => f.buildingId === activeBuilding3D.id)
+        : DEMO_FLOORS,
+    [hasRealBuilding, rawBuildingFloors, activeBuilding3D.id]
+  );
+  const effectiveBuildingRooms = useMemo<BuildingRoom[]>(
+    () =>
+      hasRealBuilding
+        ? rawBuildingRooms.filter((r) => r.buildingId === activeBuilding3D.id)
+        : DEMO_ROOMS,
+    [hasRealBuilding, rawBuildingRooms, activeBuilding3D.id]
+  );
+  const effectiveBuildingFacilities = useMemo<BuildingFacility[]>(
+    () =>
+      hasRealBuilding
+        ? rawBuildingFacilities.filter((f) => f.buildingId === activeBuilding3D.id)
+        : DEMO_FACILITIES,
+    [hasRealBuilding, rawBuildingFacilities, activeBuilding3D.id]
+  );
+  const effectiveBuildingShelves = useMemo<LibraryBookshelf[]>(
+    () =>
+      hasRealBuilding
+        ? rawBookshelves.filter((s) => s.buildingId === activeBuilding3D.id)
+        : DEMO_SHELVES,
+    [hasRealBuilding, rawBookshelves, activeBuilding3D.id]
+  );
+  const effectiveBuildingShelfLinks = useMemo<BookshelfBookLink[]>(
+    () =>
+      hasRealBuilding
+        ? rawBookshelfLinks.filter((l) => l.buildingId === activeBuilding3D.id)
+        : (DEMO_SHELF_LINKS as BookshelfBookLink[]),
+    [hasRealBuilding, rawBookshelfLinks, activeBuilding3D.id]
+  );
+
+  const myRewardClaims = useMemo(
+    () => (firebaseUser ? rewardClaims.filter((c) => c.userId === firebaseUser.uid) : []),
+    [rewardClaims, firebaseUser]
+  );
+  const myMemberAchievements = useMemo(
+    () => (firebaseUser ? memberAchievements.filter((m) => m.userId === firebaseUser.uid) : []),
+    [memberAchievements, firebaseUser]
+  );
+  const jakartaTodayKey = useMemo(
+    () => getJakartaDateParts(new Date(nowMs), dailyRewardSettings.resetHourWib).dateKey,
+    [nowMs, dailyRewardSettings.resetHourWib]
+  );
+  const dailyRewardAvailable = useMemo(
+    () =>
+      Boolean(
+        firebaseUser &&
+          !isSuspended &&
+          dailyRewardSettings.isActive &&
+          !hasClaimedOnDate(myRewardClaims, jakartaTodayKey)
+      ),
+    [firebaseUser, isSuspended, dailyRewardSettings.isActive, myRewardClaims, jakartaTodayKey]
+  );
+
+  // 16. Daily Rewards Handlers
+  const handleClaimDailyReward = async (
+    reward: DailyRewardDefinition,
+    dayNumber: number,
+    jakartaDate: string
+  ) => {
+    if (!firebaseUser || isSuspended) {
+      throw new Error('Silakan masuk dengan akun aktif untuk mengklaim hadiah harian.');
+    }
+    if (!dailyRewardSettings.isActive) {
+      throw new Error('Sistem Daily Rewards sedang dinonaktifkan sementara.');
+    }
+
+    const claimId = `${firebaseUser.uid}_${jakartaDate}`.replace(/[^a-zA-Z0-9_-]/g, '_').slice(0, 128);
+    const claimRef = doc(db, 'rewardClaims', claimId);
+    const existingClaim = await getDoc(claimRef);
+    if (existingClaim.exists() && existingClaim.data()?.status === 'claimed') {
+      throw new Error('Hadiah harian hari ini sudah pernah Anda klaim.');
+    }
+
+    const userName = (profile?.displayName || firebaseUser.displayName || 'Anggota').slice(0, 120);
+    const userEmail = (firebaseUser.email || profile?.email || 'anggota@tatanglib.id').slice(0, 180);
+    const streakCalc = computeNextStreak(myRewardStreak, jakartaDate, dailyRewardSettings);
+    const nextHistory = [
+      ...(myRewardStreak?.streakHistory || []).filter((h) => h.date !== jakartaDate),
+      { date: jakartaDate, dayNumber, streak: streakCalc.nextStreak },
+    ].slice(-60);
+
+    const batch = writeBatch(db);
+    batch.set(
+      claimRef,
+      stripUndefined({
+        id: claimId,
+        userId: firebaseUser.uid,
+        userName,
+        rewardId: reward.id,
+        rewardTitle: reward.title.slice(0, 140),
+        rewardType: reward.rewardType,
+        rewardXp: Math.max(0, Math.round(reward.rewardXp || 0)),
+        rewardBadgeId: reward.rewardBadgeId,
+        rewardDecorationId: reward.rewardDecorationId,
+        collectibleLabel: reward.collectibleLabel?.slice(0, 120),
+        dayNumber,
+        streakAfterClaim: streakCalc.nextStreak,
+        jakartaDate,
+        status: 'claimed',
+        claimedAt: serverTimestamp(),
+      })
+    );
+
+    batch.set(doc(db, 'memberRewardStreaks', firebaseUser.uid), {
+      userId: firebaseUser.uid,
+      userName,
+      currentStreak: streakCalc.nextStreak,
+      longestStreak: streakCalc.nextLongest,
+      totalClaims: (myRewardStreak?.totalClaims || 0) + 1,
+      lastClaimDate: jakartaDate,
+      streakHistory: nextHistory,
+      updatedAt: serverTimestamp(),
+    });
+
+    if (reward.rewardDecorationId) {
+      const invId = `${firebaseUser.uid}_${reward.rewardDecorationId}`.slice(0, 128);
+      if (!memberInventory.some((i) => i.id === invId || i.decorationId === reward.rewardDecorationId)) {
+        batch.set(doc(db, 'memberInventories', invId), {
+          id: invId,
+          userId: firebaseUser.uid,
+          decorationId: reward.rewardDecorationId,
+          source: 'quest',
+          sourceLabel: `Daily Reward Hari ${dayNumber}: ${reward.title}`.slice(0, 120),
+          acquiredAt: serverTimestamp(),
+        });
+      }
+    }
+
+    if (reward.rewardBadgeId && !earnedBadgeIds.has(reward.rewardBadgeId)) {
+      const badgeDef = rawBadges.find((b) => b.id === reward.rewardBadgeId);
+      if (badgeDef) {
+        const ubId = `${firebaseUser.uid}_${badgeDef.id}`.slice(0, 128);
+        batch.set(doc(db, 'userBadges', ubId), {
+          id: ubId,
+          userId: firebaseUser.uid,
+          userName,
+          badgeId: badgeDef.id,
+          badgeName: badgeDef.name.slice(0, 100),
+          badgeCategory: badgeDef.category,
+          rewardXp: Math.max(0, Math.round(badgeDef.rewardXp || 0)),
+          earnedAt: serverTimestamp(),
+        });
+      }
+    }
+
+    const notifId = `notif_dr_${firebaseUser.uid}_${jakartaDate}`.replace(/[^a-zA-Z0-9_-]/g, '_').slice(0, 128);
+    batch.set(doc(db, 'notifications', notifId), {
+      id: notifId,
+      userId: firebaseUser.uid,
+      userEmail,
+      userName,
+      bookId: 'system_daily_reward',
+      bookTitle: `Daily Reward Hari ${dayNumber}`,
+      type: 'daily_reward',
+      title: `Hadiah Harian Diklaim: ${reward.title}`,
+      message: `Selamat! Anda mengklaim hadiah hari ke-${dayNumber} (streak ${streakCalc.nextStreak} hari)${reward.rewardXp > 0 ? ` dan mendapatkan +${reward.rewardXp} XP` : ''}.`,
+      overdueDays: 0,
+      isRead: false,
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    });
+
+    await batch.commit();
+
+    if (reward.rewardXp > 0) {
+      await awardXpOnce(
+        'daily_reward',
+        jakartaDate,
+        reward.rewardXp,
+        `Daily Reward Hari ${dayNumber}: ${reward.title}`
+      ).catch(() => {});
+    }
+    setBannerMessage({
+      type: 'success',
+      text: `Hadiah harian "${reward.title}" berhasil diklaim! Streak Anda kini ${streakCalc.nextStreak} hari.`,
+    });
+  };
+
+  const handleSaveDailyRewardSettings = async (cfg: Omit<DailyRewardSettings, 'updatedAt'>) => {
+    await setDoc(doc(db, 'dailyRewardSettings', 'default'), {
+      ...stripUndefined(cfg as unknown as Record<string, unknown>),
+      id: 'default',
+      resetTimezone: 'Asia/Jakarta',
+      updatedAt: serverTimestamp(),
+    });
+    await logAdminActivity('save_daily_reward_settings', 'dailyRewardSettings', 'default', 'Memperbarui pengaturan Daily Rewards');
+  };
+
+  const handleSaveDailyReward = async (
+    item: Omit<DailyRewardDefinition, 'createdBy' | 'createdAt' | 'updatedAt'>
+  ) => {
+    if (!firebaseUser) return;
+    const ref = doc(db, 'dailyRewards', item.id);
+    const snap = await getDoc(ref);
+    if (snap.exists()) {
+      await updateDoc(ref, {
+        ...stripUndefined(item as unknown as Record<string, unknown>),
+        updatedAt: serverTimestamp(),
+      });
+    } else {
+      await setDoc(ref, {
+        ...stripUndefined(item as unknown as Record<string, unknown>),
+        createdBy: firebaseUser.uid,
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      });
+    }
+    await logAdminActivity('save_daily_reward', 'dailyRewards', item.id, `Menyimpan hadiah hari ke-${item.dayNumber}: ${item.title}`);
+  };
+
+  const handleDeleteDailyReward = async (id: string) => {
+    await deleteDoc(doc(db, 'dailyRewards', id));
+    await logAdminActivity('delete_daily_reward', 'dailyRewards', id, `Menghapus hadiah harian ${id}`);
+  };
+
+  const handleSeedDailyRewards = async () => {
+    if (!firebaseUser) return;
+    const batch = writeBatch(db);
+    batch.set(doc(db, 'dailyRewardSettings', 'default'), {
+      ...DEFAULT_DAILY_REWARD_SETTINGS,
+      updatedAt: serverTimestamp(),
+    });
+    DEFAULT_DAILY_REWARDS.forEach((r) => {
+      batch.set(
+        doc(db, 'dailyRewards', r.id),
+        stripUndefined({
+          ...r,
+          createdBy: firebaseUser.uid,
+          createdAt: serverTimestamp(),
+          updatedAt: serverTimestamp(),
+        })
+      );
+    });
+    await batch.commit();
+    await logAdminActivity('seed_daily_rewards', 'dailyRewards', 'batch', 'Memuat 7 hadiah harian default');
+    setBannerMessage({ type: 'success', text: '7 hadiah harian default berhasil dimuat.' });
+  };
+
+  // 17. Achievement Collection Handlers
+  const handleClaimAchievement = async (def: AchievementDefinition) => {
+    if (!firebaseUser || isSuspended) {
+      throw new Error('Silakan masuk dengan akun aktif untuk mengklaim achievement.');
+    }
+    const maId = `${firebaseUser.uid}_${def.id}`.replace(/[^a-zA-Z0-9_-]/g, '_').slice(0, 128);
+    const maRef = doc(db, 'memberAchievements', maId);
+    const snap = await getDoc(maRef);
+    if (snap.exists()) return;
+
+    const userName = (profile?.displayName || firebaseUser.displayName || 'Anggota').slice(0, 120);
+    const userEmail = (firebaseUser.email || profile?.email || 'anggota@tatanglib.id').slice(0, 180);
+    const batch = writeBatch(db);
+    batch.set(maRef, {
+      id: maId,
+      userId: firebaseUser.uid,
+      userName,
+      achievementId: def.id,
+      achievementTitle: def.title.slice(0, 120),
+      category: def.category,
+      rarity: def.rarity,
+      rewardXp: Math.max(0, Math.round(def.rewardXp || 0)),
+      earnedAt: serverTimestamp(),
+    });
+    if (def.rewardDecorationId) {
+      const invId = `${firebaseUser.uid}_${def.rewardDecorationId}`.slice(0, 128);
+      if (!memberInventory.some((i) => i.id === invId || i.decorationId === def.rewardDecorationId)) {
+        batch.set(doc(db, 'memberInventories', invId), {
+          id: invId,
+          userId: firebaseUser.uid,
+          decorationId: def.rewardDecorationId,
+          source: 'quest',
+          sourceLabel: `Achievement: ${def.title}`.slice(0, 120),
+          acquiredAt: serverTimestamp(),
+        });
+      }
+    }
+    const notifId = `notif_ach_${firebaseUser.uid}_${def.id}`.replace(/[^a-zA-Z0-9_-]/g, '_').slice(0, 128);
+    batch.set(doc(db, 'notifications', notifId), {
+      id: notifId,
+      userId: firebaseUser.uid,
+      userEmail,
+      userName,
+      bookId: 'system_achievement',
+      bookTitle: def.title.slice(0, 120),
+      type: 'achievement_earned',
+      title: `Achievement Terbuka: ${def.title}`,
+      message: `Selamat! Anda meraih achievement "${def.title}"${def.rewardXp > 0 ? ` dan memperoleh +${def.rewardXp} XP` : ''}.`,
+      overdueDays: 0,
+      isRead: false,
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    });
+    await batch.commit();
+
+    if (def.rewardXp > 0) {
+      await awardXpOnce(
+        'achievement_completed',
+        def.id,
+        def.rewardXp,
+        `Achievement: ${def.title}`
+      ).catch(() => {});
+    }
+    setBannerMessage({
+      type: 'success',
+      text: `Achievement "${def.title}" berhasil diklaim!`,
+    });
+  };
+
+  const handleSaveAchievement = async (
+    item: Omit<AchievementDefinition, 'createdBy' | 'createdAt' | 'updatedAt'>
+  ) => {
+    if (!firebaseUser) return;
+    const ref = doc(db, 'achievements', item.id);
+    const snap = await getDoc(ref);
+    if (snap.exists()) {
+      await updateDoc(ref, {
+        ...stripUndefined(item as unknown as Record<string, unknown>),
+        updatedAt: serverTimestamp(),
+      });
+    } else {
+      await setDoc(ref, {
+        ...stripUndefined(item as unknown as Record<string, unknown>),
+        createdBy: firebaseUser.uid,
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      });
+    }
+    await logAdminActivity('save_achievement', 'achievements', item.id, `Menyimpan achievement: ${item.title}`);
+  };
+
+  const handleDeleteAchievement = async (id: string) => {
+    await deleteDoc(doc(db, 'achievements', id));
+    await logAdminActivity('delete_achievement', 'achievements', id, `Menghapus achievement ${id}`);
+  };
+
+  const handleSeedAchievements = async () => {
+    if (!firebaseUser) return;
+    const batch = writeBatch(db);
+    DEFAULT_ACHIEVEMENTS.forEach((a) => {
+      batch.set(
+        doc(db, 'achievements', a.id),
+        stripUndefined({
+          ...a,
+          createdBy: firebaseUser.uid,
+          createdAt: serverTimestamp(),
+          updatedAt: serverTimestamp(),
+        })
+      );
+    });
+    await batch.commit();
+    await logAdminActivity('seed_achievements', 'achievements', 'batch', 'Memuat 12 achievement default');
+    setBannerMessage({ type: 'success', text: '12 achievement default berhasil dimuat.' });
+  };
+
+  // 18. Tatang Lib 3D Explorer (Admin Builder + Usage Logs)
+  const handleLogExplorer3DUsage = useCallback(
+    (
+      eventType: 'visit_3d' | 'select_floor' | 'select_room' | 'select_shelf' | 'find_book',
+      targetId?: string
+    ) => {
+      if (!firebaseUser) return;
+      const id = `e3d_${firebaseUser.uid}_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 5)}`.slice(0, 128);
+      void setDoc(
+        doc(db, 'explorer3dLogs', id),
+        stripUndefined({
+          id,
+          userId: firebaseUser.uid,
+          eventType,
+          targetId: targetId?.slice(0, 120),
+          activityDate: todayIsoDate(),
+          createdAt: serverTimestamp(),
+        })
+      ).catch(() => {});
+    },
+    [firebaseUser]
+  );
+
+  const handleSaveBuilding = async (b: Omit<LibraryBuilding, 'updatedAt' | 'publishedAt'>) => {
+    if (!firebaseUser) return;
+    const actorName = (profile?.displayName || firebaseUser.displayName || 'Admin').slice(0, 120);
+    const prevHistory = activeBuilding3D.changeHistory || [];
+    await setDoc(
+      doc(db, 'buildings', b.id),
+      stripUndefined({
+        ...b,
+        updatedBy: firebaseUser.uid,
+        changeHistory: [
+          ...prevHistory.slice(-19),
+          { summary: 'Profil gedung diperbarui', actorName, atIso: new Date().toISOString() },
+        ],
+        updatedAt: serverTimestamp(),
+      }),
+      { merge: true }
+    );
+    await logAdminActivity('save_building', 'buildings', b.id, `Memperbarui gedung 3D: ${b.name}`);
+  };
+
+  const handlePublishBuilding = async () => {
+    if (!firebaseUser) return;
+    const actorName = (profile?.displayName || firebaseUser.displayName || 'Admin').slice(0, 120);
+    const prevHistory = activeBuilding3D.changeHistory || [];
+    await setDoc(
+      doc(db, 'buildings', activeBuilding3D.id),
+      stripUndefined({
+        ...activeBuilding3D,
+        status: 'published',
+        updatedBy: firebaseUser.uid,
+        changeHistory: [
+          ...prevHistory.slice(-19),
+          { summary: 'Tata letak 3D dipublikasikan', actorName, atIso: new Date().toISOString() },
+        ],
+        publishedAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      }),
+      { merge: true }
+    );
+    await logAdminActivity('publish_building', 'buildings', activeBuilding3D.id, `Mempublikasikan tata letak 3D: ${activeBuilding3D.name}`);
+  };
+
+  const handleSaveFloor = async (f: BuildingFloor) => {
+    await setDoc(doc(db, 'buildingFloors', f.id), stripUndefined({ ...f }));
+    await logAdminActivity('save_floor', 'buildingFloors', f.id, `Menyimpan lantai: ${f.name}`);
+  };
+
+  const handleDeleteFloor = async (id: string) => {
+    await deleteDoc(doc(db, 'buildingFloors', id));
+    await logAdminActivity('delete_floor', 'buildingFloors', id, `Menghapus lantai ${id}`);
+  };
+
+  const handleSaveBuildingRoom = async (r: BuildingRoom) => {
+    await setDoc(doc(db, 'buildingRooms', r.id), stripUndefined({ ...r }));
+    await logAdminActivity('save_room', 'buildingRooms', r.id, `Menyimpan ruangan: ${r.name}`);
+  };
+
+  const handleDeleteRoom = async (id: string) => {
+    await deleteDoc(doc(db, 'buildingRooms', id));
+    await logAdminActivity('delete_room', 'buildingRooms', id, `Menghapus ruangan ${id}`);
+  };
+
+  const handleSaveShelf = async (s: LibraryBookshelf) => {
+    await setDoc(doc(db, 'bookshelves', s.id), stripUndefined({ ...s }));
+    await logAdminActivity('save_shelf', 'bookshelves', s.id, `Menyimpan rak: ${s.code} ${s.name}`);
+  };
+
+  const handleDeleteShelf = async (id: string) => {
+    await deleteDoc(doc(db, 'bookshelves', id));
+    await logAdminActivity('delete_shelf', 'bookshelves', id, `Menghapus rak ${id}`);
+  };
+
+  const handleLinkShelfBook = async (shelfId: string, bookId: string) => {
+    const id = `${shelfId}_${bookId}`.replace(/[^a-zA-Z0-9_-]/g, '_').slice(0, 128);
+    await setDoc(doc(db, 'bookshelfBooks', id), {
+      id,
+      buildingId: activeBuilding3D.id,
+      shelfId,
+      bookId,
+      updatedAt: serverTimestamp(),
+    });
+    await logAdminActivity('link_shelf_book', 'bookshelfBooks', id, `Menautkan buku ${bookId} ke rak ${shelfId}`);
+  };
+
+  const handleUnlinkShelfBook = async (linkId: string) => {
+    await deleteDoc(doc(db, 'bookshelfBooks', linkId));
+    await logAdminActivity('unlink_shelf_book', 'bookshelfBooks', linkId, `Melepas tautan buku dari rak (${linkId})`);
+  };
+
+  const handleSaveFacility = async (f: BuildingFacility) => {
+    await setDoc(doc(db, 'buildingFacilities', f.id), stripUndefined({ ...f }));
+    await logAdminActivity('save_facility', 'buildingFacilities', f.id, `Menyimpan fasilitas: ${f.name}`);
+  };
+
+  const handleDeleteFacility = async (id: string) => {
+    await deleteDoc(doc(db, 'buildingFacilities', id));
+    await logAdminActivity('delete_facility', 'buildingFacilities', id, `Menghapus fasilitas ${id}`);
+  };
+
+  const handleSaveAsset = async (a: Omit<BuildingAssetItem, 'uploadedBy' | 'createdAt'>) => {
+    if (!firebaseUser) return;
+    await setDoc(
+      doc(db, 'buildingAssets', a.id),
+      stripUndefined({
+        ...a,
+        uploadedBy: firebaseUser.uid,
+        createdAt: serverTimestamp(),
+      })
+    );
+    await logAdminActivity('save_building_asset', 'buildingAssets', a.id, `Menambahkan aset 3D: ${a.name}`);
+  };
+
+  const handleDeleteAsset = async (id: string) => {
+    await deleteDoc(doc(db, 'buildingAssets', id));
+    await logAdminActivity('delete_building_asset', 'buildingAssets', id, `Menghapus aset 3D ${id}`);
+  };
+
+  const handleSeedDemoBuilding = async () => {
+    if (!firebaseUser) return;
+    const batch = writeBatch(db);
+    batch.set(
+      doc(db, 'buildings', DEMO_BUILDING.id),
+      stripUndefined({
+        ...DEMO_BUILDING,
+        updatedBy: firebaseUser.uid,
+        publishedAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      })
+    );
+    DEMO_FLOORS.forEach((f) => batch.set(doc(db, 'buildingFloors', f.id), stripUndefined({ ...f })));
+    DEMO_ROOMS.forEach((r) => batch.set(doc(db, 'buildingRooms', r.id), stripUndefined({ ...r })));
+    DEMO_FACILITIES.forEach((f) => batch.set(doc(db, 'buildingFacilities', f.id), stripUndefined({ ...f })));
+    DEMO_SHELVES.forEach((s) => batch.set(doc(db, 'bookshelves', s.id), stripUndefined({ ...s })));
+    DEMO_SHELF_LINKS.forEach((l) =>
+      batch.set(doc(db, 'bookshelfBooks', l.id), { ...l, updatedAt: serverTimestamp() })
+    );
+    await batch.commit();
+    await logAdminActivity('seed_demo_building', 'buildings', DEMO_BUILDING.id, 'Memuat denah peraga Mode DEMO 2 lantai ke Firestore');
+    setBannerMessage({ type: 'success', text: 'Denah peraga Mode DEMO berhasil dimuat ke Firestore.' });
+  };
+
   const handleLogReadingSession = async (payload: {
     book: Book;
     pagesRead: number;
@@ -3601,6 +4319,44 @@ export default function App() {
     }).length;
   }, [quests, myQuestParticipants, questProgressCtx]);
 
+  const achievementProgressCtx = useMemo<AchievementProgressCtx>(() => {
+    const completedList = myReadingList.filter((e) => e.status === 'completed');
+    const pagesRead = myReadingLogs.reduce((sum, l) => sum + (l.pagesRead || 0), 0);
+    const distinctCats = new Set(completedList.map((e) => e.bookCategory).filter(Boolean)).size;
+    return {
+      booksCompleted: completedList.length,
+      pagesRead,
+      reviewsWritten: myReviews.length,
+      favoritesSaved: myFavorites.length,
+      quotesSaved: myQuoteLikes.length,
+      challengesCompleted: myChallengeParticipants.filter((p) => p.status === 'completed').length,
+      quizzesPassed: myQuizAttempts.filter((a) => a.passed).length,
+      questsClaimed: myQuestParticipants.filter((p) => p.status === 'claimed').length,
+      dailyClaims: myRewardClaims.filter((c) => c.status === 'claimed').length,
+      dailyStreak: myRewardStreak?.longestStreak || myRewardStreak?.currentStreak || 0,
+      badgesEarned: myUserBadges.length,
+      xpTotal: myTotalXp,
+      roomDecorated: myRoom?.placements?.length || 0,
+      explored3d: explored3d ? 1 : 0,
+      distinctCategories: distinctCats,
+    };
+  }, [
+    myReadingList,
+    myReadingLogs,
+    myReviews.length,
+    myFavorites.length,
+    myQuoteLikes.length,
+    myChallengeParticipants,
+    myQuizAttempts,
+    myQuestParticipants,
+    myRewardClaims,
+    myRewardStreak,
+    myUserBadges.length,
+    myTotalXp,
+    myRoom,
+    explored3d,
+  ]);
+
   const filteredBooks = useMemo(
     () =>
       filterAndSortBooks(books, searchFilters, ratingSummaryByBookId, popularityByBookId),
@@ -3889,8 +4645,9 @@ export default function App() {
         activeLoanCount: myActiveLoans.length,
         unreadNotifCount,
         claimableQuestCount,
+        dailyRewardAvailable,
       }),
-    [firebaseUser, isAdmin, myActiveLoans.length, unreadNotifCount, claimableQuestCount]
+    [firebaseUser, isAdmin, myActiveLoans.length, unreadNotifCount, claimableQuestCount, dailyRewardAvailable]
   );
 
   const adminSidebarGroups = useMemo(
@@ -4757,12 +5514,28 @@ export default function App() {
           />
         )}
 
-        {activeNav === 'achievement' && (
-          <BadgesView
+        {activeNav === 'daily-rewards' && (
+          <DailyRewardsView
             isSignedIn={Boolean(firebaseUser)}
+            isSuspended={isSuspended}
+            settings={dailyRewardSettings}
+            rewards={dailyRewards}
+            claims={myRewardClaims}
+            streak={myRewardStreak}
             badges={badges}
-            myUserBadges={myUserBadges}
-            progressContext={badgeProgressContext}
+            decorations={roomDecorations}
+            onClaimReward={handleClaimDailyReward}
+            onSignIn={() => navigate('login')}
+          />
+        )}
+
+        {activeNav === 'achievement' && (
+          <AchievementCollectionView
+            isSignedIn={Boolean(firebaseUser)}
+            achievements={achievements}
+            earned={myMemberAchievements}
+            progressCtx={achievementProgressCtx}
+            onClaimAchievement={handleClaimAchievement}
             onSignIn={() => navigate('login')}
           />
         )}
@@ -4784,9 +5557,15 @@ export default function App() {
 
         {activeNav === 'explorer-3d' && (
           <LibraryExplorer3DView
+            building={activeBuilding3D}
+            floors={effectiveBuildingFloors}
+            rooms={effectiveBuildingRooms}
+            facilities={effectiveBuildingFacilities}
+            shelves={effectiveBuildingShelves}
+            shelfLinks={effectiveBuildingShelfLinks}
             books={books}
-            onOpenBookDetail={(book) => setDetailBookId(book.id)}
-            onVisited={() => {
+            onOpenBook={(bookId) => setDetailBookId(bookId)}
+            onExplored={() => {
               if (!explored3d) {
                 setExplored3d(true);
                 try {
@@ -4796,6 +5575,7 @@ export default function App() {
                 }
               }
             }}
+            onLogUsage={handleLogExplorer3DUsage}
           />
         )}
 
@@ -5111,6 +5891,40 @@ export default function App() {
               onToggleDecoration={handleToggleDecoration}
               onSaveTheme={handleSaveTheme}
               onSaveShelfConfig={handleSaveShelfConfig}
+              dailyRewardSettings={dailyRewardSettings}
+              dailyRewards={rawDailyRewards}
+              rewardClaims={rewardClaims}
+              achievements={rawAchievements}
+              memberAchievements={memberAchievements}
+              building3D={activeBuilding3D}
+              buildingFloors={effectiveBuildingFloors}
+              buildingRooms={effectiveBuildingRooms}
+              buildingFacilities={effectiveBuildingFacilities}
+              buildingShelves={effectiveBuildingShelves}
+              buildingShelfLinks={effectiveBuildingShelfLinks}
+              buildingAssets={buildingAssets}
+              onSaveDailyRewardSettings={handleSaveDailyRewardSettings}
+              onSaveDailyReward={handleSaveDailyReward}
+              onDeleteDailyReward={handleDeleteDailyReward}
+              onSeedDailyRewards={handleSeedDailyRewards}
+              onSaveAchievement={handleSaveAchievement}
+              onDeleteAchievement={handleDeleteAchievement}
+              onSeedAchievements={handleSeedAchievements}
+              onSaveBuilding={handleSaveBuilding}
+              onPublishBuilding={handlePublishBuilding}
+              onSaveFloor={handleSaveFloor}
+              onDeleteFloor={handleDeleteFloor}
+              onSaveRoom={handleSaveBuildingRoom}
+              onDeleteRoom={handleDeleteRoom}
+              onSaveShelf={handleSaveShelf}
+              onDeleteShelf={handleDeleteShelf}
+              onLinkShelfBook={handleLinkShelfBook}
+              onUnlinkShelfBook={handleUnlinkShelfBook}
+              onSaveFacility={handleSaveFacility}
+              onDeleteFacility={handleDeleteFacility}
+              onSaveAsset={handleSaveAsset}
+              onDeleteAsset={handleDeleteAsset}
+              onSeedDemoBuilding={handleSeedDemoBuilding}
               onOpenMemberProfile={() => navigate('profil')}
               onGoToAdminLogin={() => navigate('admin-login')}
             />
