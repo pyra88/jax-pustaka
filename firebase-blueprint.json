@@ -95,9 +95,15 @@
         "userName": { "type": "string", "minLength": 1, "maxLength": 120 },
         "loanId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
         "reservationId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "challengeId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "badgeId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "questId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
         "bookId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
         "bookTitle": { "type": "string", "minLength": 1, "maxLength": 200 },
-        "type": { "type": "string", "enum": ["overdue_auto", "due_soon", "admin_reminder", "reservation_update"] },
+        "type": {
+          "type": "string",
+          "enum": ["overdue_auto", "due_soon", "admin_reminder", "reservation_update", "challenge_completed", "badge_earned", "quest_completed", "level_up"]
+        },
         "title": { "type": "string", "minLength": 1, "maxLength": 160 },
         "message": { "type": "string", "minLength": 1, "maxLength": 600 },
         "overdueDays": { "type": "integer" },
@@ -260,11 +266,16 @@
         "bookTitle": { "type": "string", "minLength": 1, "maxLength": 200 },
         "bookAuthor": { "type": "string", "minLength": 1, "maxLength": 120 },
         "bookCategory": { "type": "string", "minLength": 1, "maxLength": 80 },
-        "status": { "type": "string", "enum": ["want_to_read", "reading", "completed"] },
+        "status": { "type": "string", "enum": ["want_to_read", "reading", "completed", "paused"] },
         "pagesRead": { "type": "integer" },
         "totalPages": { "type": "integer" },
         "minutesSpent": { "type": "integer" },
         "completedAt": { "type": "string", "format": "date-time" },
+        "shelfNote": { "type": "string", "maxLength": 400 },
+        "startedAtIso": { "type": "string", "maxLength": 10 },
+        "addedAtIso": { "type": "string", "maxLength": 10 },
+        "completedAtIso": { "type": "string", "maxLength": 10 },
+        "isPinned": { "type": "boolean" },
         "createdAt": { "type": "string", "format": "date-time" },
         "updatedAt": { "type": "string", "format": "date-time" }
       },
@@ -290,6 +301,391 @@
         "createdAt": { "type": "string", "format": "date-time" }
       },
       "required": ["id", "userId", "bookId", "bookTitle", "bookCategory", "pagesRead", "minutesSpent", "activityDate", "createdAt"]
+    },
+    "BookRecommendation": {
+      "title": "BookRecommendation",
+      "description": "Admin-curated book recommendation entry grouped by featured, category, or theme.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "bookId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "groupTitle": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "groupType": { "type": "string", "enum": ["featured", "category", "theme"] },
+        "reason": { "type": "string", "minLength": 1, "maxLength": 400 },
+        "startDate": { "type": "string", "minLength": 10, "maxLength": 10, "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$" },
+        "endDate": { "type": "string", "minLength": 10, "maxLength": 10, "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$" },
+        "sortOrder": { "type": "integer" },
+        "isActive": { "type": "boolean" },
+        "clickCount": { "type": "integer" },
+        "createdBy": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "bookId", "groupTitle", "groupType", "reason", "startDate", "endDate", "sortOrder", "isActive", "clickCount", "createdBy", "createdAt", "updatedAt"]
+    },
+    "RecommendationPref": {
+      "title": "RecommendationPref",
+      "description": "Private member reading preferences, dismissed recommendations, and visited app areas.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "preferredCategories": { "type": "array", "description": "Up to 10 preferred category names" },
+        "dismissedBookIds": { "type": "array", "description": "Up to 50 dismissed book IDs" },
+        "visitedAreas": { "type": "array", "description": "Up to 20 visited app area IDs for exploration badge" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "preferredCategories", "dismissedBookIds", "visitedAreas", "updatedAt"]
+    },
+    "RecommendationEvent": {
+      "title": "RecommendationEvent",
+      "description": "Anonymous recommendation interaction log for admin analytics.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "bookId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "bookTitle": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "source": { "type": "string", "enum": ["curated", "personalized", "similar", "popular", "category"] },
+        "action": { "type": "string", "enum": ["open", "favorite", "dismiss"] },
+        "recommendationId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "activityDate": { "type": "string", "minLength": 10, "maxLength": 10, "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "bookId", "bookTitle", "source", "action", "activityDate", "createdAt"]
+    },
+    "ReadingChallenge": {
+      "title": "ReadingChallenge",
+      "description": "Reading challenge definition managed by admins.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "title": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "description": { "type": "string", "minLength": 1, "maxLength": 600 },
+        "coverUrl": { "type": "string", "maxLength": 500 },
+        "challengeType": { "type": "string", "enum": ["books_completed", "pages_read", "distinct_categories", "reading_days", "category_books"] },
+        "targetValue": { "type": "integer" },
+        "targetCategory": { "type": "string", "maxLength": 80 },
+        "startDate": { "type": "string", "minLength": 10, "maxLength": 10, "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$" },
+        "endDate": { "type": "string", "minLength": 10, "maxLength": 10, "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$" },
+        "rewardType": { "type": "string", "enum": ["xp", "badge", "decor"] },
+        "rewardLabel": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "rewardXp": { "type": "integer" },
+        "rewardBadgeId": { "type": "string", "maxLength": 128 },
+        "requiresClaim": { "type": "boolean" },
+        "eligibilityNote": { "type": "string", "maxLength": 300 },
+        "isActive": { "type": "boolean" },
+        "isArchived": { "type": "boolean" },
+        "createdBy": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "title", "description", "challengeType", "targetValue", "startDate", "endDate", "rewardType", "rewardLabel", "rewardXp", "requiresClaim", "isActive", "isArchived", "createdBy", "createdAt", "updatedAt"]
+    },
+    "ChallengeParticipant": {
+      "title": "ChallengeParticipant",
+      "description": "Member participation and real reading progress for a challenge.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "challengeId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "userName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "status": { "type": "string", "enum": ["joined", "completed", "claimed"] },
+        "progressValue": { "type": "integer" },
+        "targetValue": { "type": "integer" },
+        "rewardXpClaimed": { "type": "integer" },
+        "joinedAt": { "type": "string", "format": "date-time" },
+        "completedAt": { "type": "string", "format": "date-time" },
+        "claimedAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "challengeId", "userId", "userName", "status", "progressValue", "targetValue", "rewardXpClaimed", "joinedAt", "updatedAt"]
+    },
+    "BadgeDefinition": {
+      "title": "BadgeDefinition",
+      "description": "Badge reward definition managed by admins.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "code": { "type": "string", "minLength": 1, "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "description": { "type": "string", "minLength": 1, "maxLength": 400 },
+        "iconName": { "type": "string", "enum": ["book", "award", "trophy", "flame", "compass", "star", "sparkles", "shield", "crown", "pen"] },
+        "iconUrl": { "type": "string", "maxLength": 500 },
+        "colorTone": { "type": "string", "enum": ["blue", "cream", "red", "emerald", "amber"] },
+        "category": { "type": "string", "enum": ["reading", "challenge", "exploration", "activity", "special"] },
+        "ruleType": { "type": "string", "enum": ["books_completed", "challenges_completed", "reading_streak", "distinct_categories", "reviews_written", "favorites_saved", "exploration_visits", "pages_read"] },
+        "targetValue": { "type": "integer" },
+        "rewardXp": { "type": "integer" },
+        "isActive": { "type": "boolean" },
+        "createdBy": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "code", "name", "description", "iconName", "colorTone", "category", "ruleType", "targetValue", "rewardXp", "isActive", "createdBy", "createdAt", "updatedAt"]
+    },
+    "UserBadge": {
+      "title": "UserBadge",
+      "description": "Awarded badge record per user UID and badge ID (deterministic ID prevents duplicates).",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "userName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "badgeId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "badgeName": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "badgeCategory": { "type": "string", "enum": ["reading", "challenge", "exploration", "activity", "special"] },
+        "rewardXp": { "type": "integer" },
+        "earnedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "userId", "userName", "badgeId", "badgeName", "badgeCategory", "rewardXp", "earnedAt"]
+    },
+    "DailyQuote": {
+      "title": "DailyQuote",
+      "description": "Quote of the Day curated by admins.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "text": { "type": "string", "minLength": 1, "maxLength": 600 },
+        "author": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "sourceBookTitle": { "type": "string", "maxLength": 200 },
+        "sourceBookId": { "type": "string", "maxLength": 128 },
+        "sourceRef": { "type": "string", "maxLength": 200 },
+        "imageUrl": { "type": "string", "maxLength": 500 },
+        "category": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "scheduledDate": { "type": "string", "maxLength": 10 },
+        "isActive": { "type": "boolean" },
+        "isFeatured": { "type": "boolean" },
+        "likeCount": { "type": "integer" },
+        "createdBy": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "text", "author", "category", "isActive", "isFeatured", "likeCount", "createdBy", "createdAt", "updatedAt"]
+    },
+    "QuoteLike": {
+      "title": "QuoteLike",
+      "description": "Member saved/liked quote record.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "quoteId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "quoteText": { "type": "string", "minLength": 1, "maxLength": 600 },
+        "quoteAuthor": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "userId", "quoteId", "quoteText", "quoteAuthor", "createdAt"]
+    },
+    "BookOfTheWeek": {
+      "title": "BookOfTheWeek",
+      "description": "Weekly editorial spotlight book curated by admins.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "bookId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "weekStartDate": { "type": "string", "minLength": 10, "maxLength": 10, "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$" },
+        "weekEndDate": { "type": "string", "minLength": 10, "maxLength": 10, "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$" },
+        "headline": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "curatorNote": { "type": "string", "minLength": 1, "maxLength": 1000 },
+        "highlightPoints": { "type": "array", "description": "Up to 6 highlight bullets" },
+        "isActive": { "type": "boolean" },
+        "viewCount": { "type": "integer" },
+        "changeHistory": { "type": "array", "description": "Up to 20 recent admin change log entries" },
+        "createdBy": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "bookId", "weekStartDate", "weekEndDate", "headline", "curatorNote", "highlightPoints", "isActive", "viewCount", "createdBy", "createdAt", "updatedAt"]
+    },
+    "LiteracyQuiz": {
+      "title": "LiteracyQuiz",
+      "description": "Public literacy quiz linked to a catalog book without answer keys.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "bookId": { "type": "string" },
+        "bookTitle": { "type": "string" },
+        "title": { "type": "string" },
+        "difficulty": { "type": "string", "enum": ["mudah", "sedang", "sulit"] },
+        "rewardXp": { "type": "integer" },
+        "isActive": { "type": "boolean" }
+      },
+      "required": ["id", "bookId", "bookTitle", "title", "description", "difficulty", "durationMinutes", "maxAttempts", "passingPercent", "rewardXp", "questions", "isActive", "createdBy", "createdAt", "updatedAt"]
+    },
+    "QuizAnswerKey": {
+      "title": "QuizAnswerKey",
+      "description": "Separate answer key document per quiz.",
+      "type": "object",
+      "properties": {
+        "quizId": { "type": "string" },
+        "answers": { "type": "array" },
+        "updatedBy": { "type": "string" }
+      },
+      "required": ["quizId", "answers", "updatedBy", "updatedAt"]
+    },
+    "QuizAttempt": {
+      "title": "QuizAttempt",
+      "description": "Graded member quiz attempt with score and awarded XP.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "quizId": { "type": "string" },
+        "userId": { "type": "string" },
+        "scorePercent": { "type": "number" },
+        "passed": { "type": "boolean" },
+        "gradedBy": { "type": "string", "enum": ["server", "client_preview"] }
+      },
+      "required": ["id", "quizId", "quizTitle", "bookId", "bookTitle", "userId", "userName", "answers", "results", "correctCount", "totalQuestions", "scorePercent", "passed", "xpAwarded", "gradedBy", "durationSeconds", "submittedAt"]
+    },
+    "ShelfConfig": {
+      "title": "ShelfConfig",
+      "description": "Global personal bookshelf settings managed by admins.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "defaultCategories": { "type": "array" },
+        "maxBooksPerShelf": { "type": "integer" },
+        "allowPersonalNotes": { "type": "boolean" },
+        "allowCustomSort": { "type": "boolean" }
+      },
+      "required": ["id", "defaultCategories", "maxBooksPerShelf", "allowPersonalNotes", "allowCustomSort", "updatedAt"]
+    },
+    "PersonalShelfPrefs": {
+      "title": "PersonalShelfPrefs",
+      "description": "Private member bookshelf theme, layout, and sort preferences.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "theme": { "type": "string", "enum": ["cream_wood", "sky_modern", "sage_cozy", "minimal_card"] },
+        "viewMode": { "type": "string", "enum": ["bookshelf", "grid", "compact"] },
+        "sortBy": { "type": "string", "enum": ["recent", "title", "progress", "category"] }
+      },
+      "required": ["userId", "theme", "viewMode", "sortBy", "updatedAt"]
+    },
+    "ReadingQuest": {
+      "title": "ReadingQuest",
+      "description": "Daily, weekly, or special reading quest definition.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "title": { "type": "string" },
+        "questType": { "type": "string", "enum": ["daily", "weekly", "special"] },
+        "actionType": { "type": "string" },
+        "rewardXp": { "type": "integer" },
+        "isActive": { "type": "boolean" }
+      },
+      "required": ["id", "title", "description", "questType", "actionType", "iconName", "targetValue", "rewardType", "rewardLabel", "rewardXp", "startDate", "endDate", "maxClaims", "isActive", "isArchived", "createdBy", "createdAt", "updatedAt"]
+    },
+    "QuestParticipant": {
+      "title": "QuestParticipant",
+      "description": "Member participation and deduplicated claim status per quest period.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "questId": { "type": "string" },
+        "userId": { "type": "string" },
+        "periodKey": { "type": "string" },
+        "status": { "type": "string", "enum": ["joined", "completed", "claimed"] }
+      },
+      "required": ["id", "questId", "userId", "userName", "periodKey", "status", "progressValue", "targetValue", "rewardXpClaimed", "joinedAt", "updatedAt"]
+    },
+    "LevelConfig": {
+      "title": "LevelConfig",
+      "description": "Configurable reading level tier and XP threshold.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "level": { "type": "integer" },
+        "name": { "type": "string" },
+        "minXp": { "type": "integer" }
+      },
+      "required": ["id", "level", "name", "description", "minXp", "updatedAt"]
+    },
+    "XpRuleConfig": {
+      "title": "XpRuleConfig",
+      "description": "XP earning rule per activity type.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "sourceType": { "type": "string" },
+        "points": { "type": "integer" },
+        "isActive": { "type": "boolean" }
+      },
+      "required": ["id", "sourceType", "label", "points", "maxPerDay", "isActive", "updatedAt"]
+    },
+    "XpTransaction": {
+      "title": "XpTransaction",
+      "description": "Immutable XP ledger entry with deterministic ID preventing duplicate rewards.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "userId": { "type": "string" },
+        "sourceType": { "type": "string" },
+        "amount": { "type": "integer" },
+        "reason": { "type": "string" }
+      },
+      "required": ["id", "userId", "userName", "sourceType", "refId", "amount", "reason", "createdBy", "createdAt"]
+    },
+    "RoomDecorationItem": {
+      "title": "RoomDecorationItem",
+      "description": "Catalog decoration item for My Reading Room.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "name": { "type": "string" },
+        "category": { "type": "string" },
+        "unlockSource": { "type": "string", "enum": ["free", "level", "quest", "badge", "admin"] }
+      },
+      "required": ["id", "name", "description", "category", "artworkKey", "colorAccent", "unlockSource", "isActive", "defaultScale", "createdBy", "createdAt", "updatedAt"]
+    },
+    "RoomTheme": {
+      "title": "RoomTheme",
+      "description": "Visual wall and floor theme for My Reading Room.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "name": { "type": "string" },
+        "wallColor": { "type": "string" },
+        "floorColor": { "type": "string" }
+      },
+      "required": ["id", "name", "description", "wallColor", "wallAccentColor", "floorColor", "floorTrimColor", "windowGlow", "isDefault", "isActive", "updatedAt"]
+    },
+    "MemberInventoryItem": {
+      "title": "MemberInventoryItem",
+      "description": "Unlocked decoration item owned by a member.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "userId": { "type": "string" },
+        "decorationId": { "type": "string" },
+        "source": { "type": "string" }
+      },
+      "required": ["id", "userId", "decorationId", "source", "sourceLabel", "acquiredAt"]
+    },
+    "MemberReadingRoom": {
+      "title": "MemberReadingRoom",
+      "description": "Personal reading room layout, theme, and privacy setting.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "roomName": { "type": "string" },
+        "themeId": { "type": "string" },
+        "isPublic": { "type": "boolean" },
+        "placements": { "type": "array" }
+      },
+      "required": ["userId", "ownerName", "roomName", "themeId", "isPublic", "placements", "updatedAt"]
+    },
+    "AdminActivityLog": {
+      "title": "AdminActivityLog",
+      "description": "Audit log of administrative actions such as manual XP adjustments.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "actorId": { "type": "string" },
+        "action": { "type": "string" },
+        "summary": { "type": "string" }
+      },
+      "required": ["id", "actorId", "actorName", "action", "targetType", "targetId", "summary", "createdAt"]
     }
   },
   "firestore": {
@@ -348,6 +744,106 @@
     "/readingLogs/{logId}": {
       "schema": { "$ref": "#/entities/ReadingLog" },
       "description": "Dated reading session logs for charts and anonymous admin aggregates."
+    },
+    "/recommendations/{recId}": {
+      "schema": { "$ref": "#/entities/BookRecommendation" },
+      "description": "Admin-curated book recommendations with period, order, and click counter."
+    },
+    "/recommendationPrefs/{userId}": {
+      "schema": { "$ref": "#/entities/RecommendationPref" },
+      "description": "Private member reading preferences, dismissed recommendations, and visited app areas."
+    },
+    "/recommendationEvents/{eventId}": {
+      "schema": { "$ref": "#/entities/RecommendationEvent" },
+      "description": "Anonymous recommendation interaction events for admin analytics."
+    },
+    "/challenges/{challengeId}": {
+      "schema": { "$ref": "#/entities/ReadingChallenge" },
+      "description": "Reading challenges configured by admins."
+    },
+    "/challengeParticipants/{partId}": {
+      "schema": { "$ref": "#/entities/ChallengeParticipant" },
+      "description": "Member challenge participation, real progress, and reward claim status."
+    },
+    "/badges/{badgeId}": {
+      "schema": { "$ref": "#/entities/BadgeDefinition" },
+      "description": "Badge reward definitions managed by admins."
+    },
+    "/userBadges/{ubId}": {
+      "schema": { "$ref": "#/entities/UserBadge" },
+      "description": "Earned badges per user (deterministic ID prevents duplicates)."
+    },
+    "/quotes/{quoteId}": {
+      "schema": { "$ref": "#/entities/DailyQuote" },
+      "description": "Daily quotes curated by admins with scheduling and like counts."
+    },
+    "/quoteLikes/{likeId}": {
+      "schema": { "$ref": "#/entities/QuoteLike" },
+      "description": "Saved/liked quotes per member UID."
+    },
+    "/bookOfWeeks/{bowId}": {
+      "schema": { "$ref": "#/entities/BookOfTheWeek" },
+      "description": "Weekly editorial spotlight books curated by admins."
+    },
+    "/quizzes/{quizId}": {
+      "schema": { "$ref": "#/entities/LiteracyQuiz" },
+      "description": "Literacy quizzes linked to catalog books without answer keys."
+    },
+    "/quizAnswerKeys/{quizId}": {
+      "schema": { "$ref": "#/entities/QuizAnswerKey" },
+      "description": "Separated answer keys per quiz."
+    },
+    "/quizAttempts/{attemptId}": {
+      "schema": { "$ref": "#/entities/QuizAttempt" },
+      "description": "Member quiz attempts and grading results."
+    },
+    "/shelfConfigs/{configId}": {
+      "schema": { "$ref": "#/entities/ShelfConfig" },
+      "description": "Admin-managed personal bookshelf settings."
+    },
+    "/personalShelfPrefs/{userId}": {
+      "schema": { "$ref": "#/entities/PersonalShelfPrefs" },
+      "description": "Private member bookshelf theme, layout, and sorting preferences."
+    },
+    "/quests/{questId}": {
+      "schema": { "$ref": "#/entities/ReadingQuest" },
+      "description": "Daily, weekly, and special quests managed by admins."
+    },
+    "/questParticipants/{partId}": {
+      "schema": { "$ref": "#/entities/QuestParticipant" },
+      "description": "Member quest participation and deduplicated claims."
+    },
+    "/levelConfigs/{levelId}": {
+      "schema": { "$ref": "#/entities/LevelConfig" },
+      "description": "Configurable reading level tiers."
+    },
+    "/xpRules/{ruleId}": {
+      "schema": { "$ref": "#/entities/XpRuleConfig" },
+      "description": "Configurable XP reward rules."
+    },
+    "/xpTransactions/{txId}": {
+      "schema": { "$ref": "#/entities/XpTransaction" },
+      "description": "Immutable XP transaction ledger with deterministic deduplication."
+    },
+    "/roomDecorations/{decorId}": {
+      "schema": { "$ref": "#/entities/RoomDecorationItem" },
+      "description": "Reading room decoration catalog."
+    },
+    "/roomThemes/{themeId}": {
+      "schema": { "$ref": "#/entities/RoomTheme" },
+      "description": "Reading room visual themes."
+    },
+    "/memberInventories/{invId}": {
+      "schema": { "$ref": "#/entities/MemberInventoryItem" },
+      "description": "Unlocked room decorations per member."
+    },
+    "/memberReadingRooms/{userId}": {
+      "schema": { "$ref": "#/entities/MemberReadingRoom" },
+      "description": "Personal reading room layout and theme."
+    },
+    "/adminActivityLogs/{logId}": {
+      "schema": { "$ref": "#/entities/AdminActivityLog" },
+      "description": "Immutable administrative audit logs."
     }
   }
 }

@@ -7,6 +7,7 @@ import adminVerifyHandler from './api/admin/verify.ts';
 import adminMemberRoleHandler from './api/admin/members/[uid]/role.ts';
 import pdfUploadHandler from './api/pdfs/upload.ts';
 import pdfByIdHandler from './api/pdfs/[fileId].ts';
+import quizSubmitHandler from './api/quizzes/submit.ts';
 import type { ApiRequest, ApiResponse } from './server/lib/http.ts';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -31,6 +32,7 @@ async function startServer(): Promise<void> {
   app.all('/api/admin/members/:uid/role', wrapHandler(adminMemberRoleHandler));
   app.all('/api/pdfs/upload', wrapHandler(pdfUploadHandler));
   app.all('/api/pdfs/:fileId', wrapHandler(pdfByIdHandler));
+  app.all('/api/quizzes/submit', wrapHandler(quizSubmitHandler));
 
   const isProduction = process.env.NODE_ENV === 'production';
   if (!isProduction) {

@@ -71,7 +71,11 @@ export type NotificationType =
   | 'overdue_auto'
   | 'due_soon'
   | 'admin_reminder'
-  | 'reservation_update';
+  | 'reservation_update'
+  | 'challenge_completed'
+  | 'badge_earned'
+  | 'quest_completed'
+  | 'level_up';
 
 export interface LibraryNotification {
   id: string;
@@ -80,6 +84,8 @@ export interface LibraryNotification {
   userName: string;
   loanId?: string;
   reservationId?: string;
+  challengeId?: string;
+  badgeId?: string;
   bookId: string;
   bookTitle: string;
   type: NotificationType;
@@ -197,7 +203,7 @@ export interface SearchAnalytic {
   updatedAt: Timestamp;
 }
 
-export type ReadingStatus = 'want_to_read' | 'reading' | 'completed';
+export type ReadingStatus = 'want_to_read' | 'reading' | 'completed' | 'paused';
 
 export interface ReadingListEntry {
   id: string;
@@ -210,6 +216,11 @@ export interface ReadingListEntry {
   pagesRead: number;
   totalPages: number;
   minutesSpent: number;
+  shelfNote?: string;
+  startedAtIso?: string;
+  addedAtIso?: string;
+  completedAtIso?: string;
+  isPinned?: boolean;
   completedAt?: Timestamp;
   createdAt: Timestamp;
   updatedAt: Timestamp;
@@ -270,14 +281,558 @@ export interface FirestoreErrorInfo {
 
 export type NavSection =
   | 'katalog'
+  | 'pencarian-lanjutan'
   | 'dashboard'
+  | 'rekomendasi'
+  | 'challenge'
+  | 'badge'
+  | 'achievement'
+  | 'kutipan'
+  | 'buku-minggu-ini'
   | 'favorit'
   | 'reservasi'
+  | 'rak-buku'
   | 'statistik'
+  | 'ulasan-saya'
+  | 'kuis'
+  | 'quest'
+  | 'level-xp'
+  | 'reading-room'
+  | 'explorer-3d'
   | 'pinjaman'
   | 'notifikasi'
   | 'profil'
+  | 'pengaturan'
   | 'admin'
   | 'login'
   | 'register'
   | 'admin-login';
+
+export type AdminTab =
+  | 'aktivitas'
+  | 'upload'
+  | 'katalog'
+  | 'pencarian'
+  | 'favorit'
+  | 'reservasi'
+  | 'ulasan'
+  | 'keterlambatan'
+  | 'statistik'
+  | 'rekomendasi'
+  | 'challenge'
+  | 'kuis'
+  | 'badge'
+  | 'quest'
+  | 'level-xp'
+  | 'achievement'
+  | 'kutipan'
+  | 'buku-minggu-ini'
+  | 'reading-room'
+  | 'dekorasi'
+  | 'anggota'
+  | 'notifikasi'
+  | 'laporan'
+  | 'activity-log'
+  | 'pengaturan-sistem'
+  | 'profil-admin';
+
+/* =====================================================================
+ * PHASE 2 TYPES (FITUR 6–10)
+ * ===================================================================== */
+
+// 6. Rekomendasi Buku
+export type RecommendationGroupType = 'featured' | 'category' | 'theme';
+
+export interface BookRecommendation {
+  id: string;
+  bookId: string;
+  groupTitle: string;
+  groupType: RecommendationGroupType;
+  reason: string;
+  startDate: string; // YYYY-MM-DD
+  endDate: string; // YYYY-MM-DD
+  sortOrder: number;
+  isActive: boolean;
+  clickCount: number;
+  createdBy: string;
+  createdAt?: Timestamp;
+  updatedAt?: Timestamp;
+}
+
+export interface RecommendationPref {
+  userId: string;
+  preferredCategories: string[];
+  dismissedBookIds: string[];
+  visitedAreas: string[];
+  updatedAt?: Timestamp;
+}
+
+export type RecommendationEventSource =
+  | 'curated'
+  | 'personalized'
+  | 'similar'
+  | 'popular'
+  | 'category';
+
+export type RecommendationEventAction = 'open' | 'favorite' | 'dismiss';
+
+export interface RecommendationEvent {
+  id: string;
+  bookId: string;
+  bookTitle: string;
+  source: RecommendationEventSource;
+  action: RecommendationEventAction;
+  recommendationId?: string;
+  activityDate: string; // YYYY-MM-DD
+  createdAt?: Timestamp;
+}
+
+// 7. Reading Challenge
+export type ChallengeType =
+  | 'books_completed'
+  | 'pages_read'
+  | 'distinct_categories'
+  | 'reading_days'
+  | 'category_books';
+
+export type ChallengeRewardType = 'xp' | 'badge' | 'decor';
+
+export interface ReadingChallenge {
+  id: string;
+  title: string;
+  description: string;
+  coverUrl?: string;
+  challengeType: ChallengeType;
+  targetValue: number;
+  targetCategory?: string;
+  startDate: string; // YYYY-MM-DD
+  endDate: string; // YYYY-MM-DD
+  rewardType: ChallengeRewardType;
+  rewardLabel: string;
+  rewardXp: number;
+  rewardBadgeId?: string;
+  requiresClaim: boolean;
+  eligibilityNote?: string;
+  isActive: boolean;
+  isArchived: boolean;
+  createdBy: string;
+  createdAt?: Timestamp;
+  updatedAt?: Timestamp;
+}
+
+export type ChallengeParticipantStatus = 'joined' | 'completed' | 'claimed';
+
+export interface ChallengeParticipant {
+  id: string;
+  challengeId: string;
+  userId: string;
+  userName: string;
+  status: ChallengeParticipantStatus;
+  progressValue: number;
+  targetValue: number;
+  rewardXpClaimed: number;
+  joinedAt?: Timestamp;
+  completedAt?: Timestamp;
+  claimedAt?: Timestamp;
+  updatedAt?: Timestamp;
+}
+
+// 8. Badge
+export type BadgeCategory =
+  | 'reading'
+  | 'challenge'
+  | 'exploration'
+  | 'activity'
+  | 'special';
+
+export type BadgeRuleType =
+  | 'books_completed'
+  | 'challenges_completed'
+  | 'reading_streak'
+  | 'distinct_categories'
+  | 'reviews_written'
+  | 'favorites_saved'
+  | 'exploration_visits'
+  | 'pages_read';
+
+export type BadgeIconName =
+  | 'book'
+  | 'award'
+  | 'trophy'
+  | 'flame'
+  | 'compass'
+  | 'star'
+  | 'sparkles'
+  | 'shield'
+  | 'crown'
+  | 'pen';
+
+export type BadgeColorTone = 'blue' | 'cream' | 'red' | 'emerald' | 'amber';
+
+export interface BadgeDefinition {
+  id: string;
+  code: string;
+  name: string;
+  description: string;
+  iconName: BadgeIconName;
+  iconUrl?: string;
+  colorTone: BadgeColorTone;
+  category: BadgeCategory;
+  ruleType: BadgeRuleType;
+  targetValue: number;
+  rewardXp: number;
+  isActive: boolean;
+  createdBy: string;
+  createdAt?: Timestamp;
+  updatedAt?: Timestamp;
+}
+
+export interface UserBadge {
+  id: string;
+  userId: string;
+  userName: string;
+  badgeId: string;
+  badgeName: string;
+  badgeCategory: BadgeCategory;
+  rewardXp: number;
+  earnedAt?: Timestamp;
+}
+
+// 9. Quote of the Day
+export interface DailyQuote {
+  id: string;
+  text: string;
+  author: string;
+  sourceBookTitle?: string;
+  sourceBookId?: string;
+  sourceRef?: string;
+  imageUrl?: string;
+  category: string;
+  scheduledDate?: string; // YYYY-MM-DD
+  isActive: boolean;
+  isFeatured: boolean;
+  likeCount: number;
+  createdBy: string;
+  createdAt?: Timestamp;
+  updatedAt?: Timestamp;
+}
+
+export interface QuoteLike {
+  id: string;
+  userId: string;
+  quoteId: string;
+  quoteText: string;
+  quoteAuthor: string;
+  createdAt?: Timestamp;
+}
+
+// 10. Book of the Week
+export interface BookOfWeekChangeEntry {
+  action: string; // e.g., 'created' | 'updated' | 'activated' | 'deactivated'
+  summary: string;
+  adminName: string;
+  timestampIso: string;
+}
+
+export interface BookOfTheWeek {
+  id: string;
+  bookId: string;
+  weekStartDate: string; // YYYY-MM-DD
+  weekEndDate: string; // YYYY-MM-DD
+  headline: string;
+  curatorNote: string;
+  highlightPoints: string[];
+  isActive: boolean;
+  viewCount: number;
+  changeHistory?: BookOfWeekChangeEntry[];
+  createdBy: string;
+  createdAt?: Timestamp;
+  updatedAt?: Timestamp;
+}
+
+/* =====================================================================
+ * PHASE 3 TYPES (FITUR 11–15)
+ * ===================================================================== */
+
+// 11. Kuis Literasi setelah Baca Buku
+export type QuizQuestionType = 'multiple_choice' | 'true_false' | 'short_answer';
+export type QuizDifficulty = 'mudah' | 'sedang' | 'sulit';
+
+export interface QuizQuestionPublic {
+  id: string;
+  type: QuizQuestionType;
+  prompt: string;
+  options: string[]; // empty for short_answer
+  points: number;
+}
+
+export interface QuizAnswerEntry {
+  questionId: string;
+  correctAnswer: string; // option index string, 'Benar'/'Salah', or accepted short text
+  explanation: string;
+}
+
+export interface LiteracyQuiz {
+  id: string;
+  bookId: string;
+  bookTitle: string;
+  bookCoverUrl?: string;
+  title: string;
+  description: string;
+  difficulty: QuizDifficulty;
+  durationMinutes: number; // 0 = no timer
+  maxAttempts: number; // 0 = unlimited
+  passingPercent: number;
+  rewardXp: number;
+  questions: QuizQuestionPublic[];
+  isActive: boolean;
+  createdBy: string;
+  createdAt?: Timestamp;
+  updatedAt?: Timestamp;
+}
+
+export interface QuizAnswerKeyDoc {
+  quizId: string;
+  answers: QuizAnswerEntry[];
+  updatedBy: string;
+  updatedAt?: Timestamp;
+}
+
+export interface QuizQuestionResult {
+  questionId: string;
+  userAnswer: string;
+  correctAnswer: string;
+  isCorrect: boolean;
+  explanation: string;
+}
+
+export interface QuizAttempt {
+  id: string;
+  quizId: string;
+  quizTitle: string;
+  bookId: string;
+  bookTitle: string;
+  userId: string;
+  userName: string;
+  answers: Record<string, string>;
+  results: QuizQuestionResult[];
+  correctCount: number;
+  totalQuestions: number;
+  scorePercent: number;
+  passed: boolean;
+  xpAwarded: number;
+  gradedBy: 'server' | 'client_preview';
+  durationSeconds: number;
+  submittedAt?: Timestamp;
+}
+
+// 12. Rak Buku Personal (reuses readingList + personal prefs + admin config)
+export type ShelfTheme = 'cream_wood' | 'sky_modern' | 'sage_cozy' | 'minimal_card';
+export type ShelfViewMode = 'bookshelf' | 'grid' | 'compact';
+
+export interface ShelfConfig {
+  id: string;
+  defaultCategories: string[];
+  maxBooksPerShelf: number;
+  allowPersonalNotes: boolean;
+  allowCustomSort: boolean;
+  updatedAt?: Timestamp;
+}
+
+export interface PersonalShelfPrefs {
+  userId: string;
+  theme: ShelfTheme;
+  viewMode: ShelfViewMode;
+  sortBy: 'recent' | 'title' | 'progress' | 'category';
+  updatedAt?: Timestamp;
+}
+
+// 13. Quest
+export type QuestType = 'daily' | 'weekly' | 'special';
+export type QuestActionType =
+  | 'add_to_shelf'
+  | 'complete_book'
+  | 'write_review'
+  | 'join_challenge'
+  | 'complete_quiz'
+  | 'explore_3d'
+  | 'save_favorite'
+  | 'save_quote';
+export type QuestRewardType = 'xp' | 'badge' | 'decoration';
+
+export interface ReadingQuest {
+  id: string;
+  title: string;
+  description: string;
+  questType: QuestType;
+  actionType: QuestActionType;
+  iconName: BadgeIconName;
+  targetValue: number;
+  rewardType: QuestRewardType;
+  rewardLabel: string;
+  rewardXp: number;
+  rewardBadgeId?: string;
+  rewardDecorationId?: string;
+  startDate: string; // YYYY-MM-DD
+  endDate: string; // YYYY-MM-DD
+  maxClaims: number; // default 1
+  isActive: boolean;
+  isArchived: boolean;
+  createdBy: string;
+  createdAt?: Timestamp;
+  updatedAt?: Timestamp;
+}
+
+export type QuestParticipantStatus = 'joined' | 'completed' | 'claimed';
+
+export interface QuestParticipant {
+  id: string;
+  questId: string;
+  userId: string;
+  userName: string;
+  periodKey: string; // YYYY-MM-DD for daily, YYYY-Wxx for weekly, 'special'
+  status: QuestParticipantStatus;
+  progressValue: number;
+  targetValue: number;
+  rewardXpClaimed: number;
+  joinedAt?: Timestamp;
+  completedAt?: Timestamp;
+  claimedAt?: Timestamp;
+  updatedAt?: Timestamp;
+}
+
+// 14. Level & XP
+export type XpSourceType =
+  | 'book_completed'
+  | 'quiz_completed'
+  | 'challenge_completed'
+  | 'quest_completed'
+  | 'review_written'
+  | 'badge_earned'
+  | 'achievement_completed'
+  | 'admin_adjustment';
+
+export interface LevelConfig {
+  id: string;
+  level: number;
+  name: string;
+  description: string;
+  minXp: number;
+  rewardLabel?: string;
+  unlockDecorationId?: string;
+  updatedAt?: Timestamp;
+}
+
+export interface XpRuleConfig {
+  id: string;
+  sourceType: XpSourceType;
+  label: string;
+  points: number;
+  maxPerDay: number; // 0 = unlimited (still deduped per refId)
+  isActive: boolean;
+  updatedAt?: Timestamp;
+}
+
+export interface XpTransaction {
+  id: string;
+  userId: string;
+  userName: string;
+  sourceType: XpSourceType;
+  refId: string; // unique reference id per activity
+  amount: number; // positive or negative (admin adjustment)
+  reason: string;
+  createdBy: string;
+  createdAt?: Timestamp;
+}
+
+// 15. My Reading Room
+export type RoomDecorationCategory =
+  | 'meja'
+  | 'kursi'
+  | 'rak'
+  | 'lampu'
+  | 'karpet'
+  | 'tanaman'
+  | 'lukisan'
+  | 'jam'
+  | 'jendela'
+  | 'tirai'
+  | 'ornamen';
+
+export type RoomUnlockSource = 'free' | 'level' | 'quest' | 'badge' | 'admin';
+
+export interface RoomDecorationItem {
+  id: string;
+  name: string;
+  description: string;
+  category: RoomDecorationCategory;
+  artworkKey: string; // maps to crisp built-in SVG asset
+  imageUrl?: string; // optional uploaded custom image
+  colorAccent: string;
+  unlockSource: RoomUnlockSource;
+  unlockLevel?: number;
+  unlockRefId?: string;
+  isActive: boolean;
+  defaultScale: number;
+  createdBy: string;
+  createdAt?: Timestamp;
+  updatedAt?: Timestamp;
+}
+
+export interface RoomTheme {
+  id: string;
+  name: string;
+  description: string;
+  wallColor: string;
+  wallAccentColor: string;
+  floorColor: string;
+  floorTrimColor: string;
+  windowGlow: string;
+  isDefault: boolean;
+  isActive: boolean;
+  updatedAt?: Timestamp;
+}
+
+export interface PlacedDecoration {
+  instanceId: string;
+  decorationId: string;
+  x: number; // 0..100 %
+  y: number; // 0..100 %
+  scale: number; // 0.6..1.5
+  rotation: number; // -30..30 deg
+  zIndex: number;
+}
+
+export interface MemberInventoryItem {
+  id: string; // `${userId}_${decorationId}`
+  userId: string;
+  decorationId: string;
+  source: RoomUnlockSource;
+  sourceLabel: string;
+  acquiredAt?: Timestamp;
+}
+
+export interface MemberReadingRoom {
+  userId: string;
+  ownerName: string;
+  roomName: string;
+  themeId: string;
+  isPublic: boolean;
+  placements: PlacedDecoration[]; // bounded <= 40 items
+  updatedAt?: Timestamp;
+}
+
+// System Admin Activity Log
+export interface AdminActivityLog {
+  id: string;
+  actorId: string;
+  actorName: string;
+  action: string;
+  targetType: string;
+  targetId: string;
+  summary: string;
+  reason?: string;
+  createdAt?: Timestamp;
+}
+
+

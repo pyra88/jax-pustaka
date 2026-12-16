@@ -26,23 +26,46 @@ import { auth } from '../firebase';
 import { COVER_PRESETS } from '../seedBooks';
 import type {
   AccountStatus,
+  AdminActivityLog,
+  AdminTab,
+  BadgeDefinition,
   Book,
+  BookOfTheWeek,
+  BookRecommendation,
   BookReservation,
   BookReview,
   CategoryConfig,
+  ChallengeParticipant,
+  DailyQuote,
   FavoriteItem,
+  LevelConfig,
   LibraryNotification,
+  LiteracyQuiz,
   Loan,
+  MemberReadingRoom,
+  QuestParticipant,
+  QuizAnswerEntry,
+  QuizAttempt,
+  ReadingChallenge,
   ReadingListEntry,
   ReadingLog,
+  ReadingQuest,
+  RecommendationEvent,
+  RecommendationGroupType,
   ReportStatus,
   ReservationStatus,
   ReviewModerationStatus,
   ReviewReport,
+  RoomDecorationItem,
+  RoomTheme,
   SearchAnalytic,
   SearchSettings,
+  ShelfConfig,
+  UserBadge,
   UserProfile,
   UserRole,
+  XpRuleConfig,
+  XpTransaction,
 } from '../types';
 import { isUserAdmin } from '../utils/auth';
 import {
@@ -58,6 +81,20 @@ import {
   AdminReviewsTab,
   AdminSearchMetaTab,
 } from './AdminPhaseOnePanels';
+import {
+  AdminBadgesTab,
+  AdminBookOfWeekTab,
+  AdminChallengesTab,
+  AdminQuotesTab,
+  AdminRecommendationsTab,
+} from './AdminPhaseTwoPanels';
+import {
+  AdminLevelXpTab,
+  AdminQuestsTab,
+  AdminQuizzesTab,
+  AdminRoomDecorationsTab,
+  AdminShelfAndSystemPanel,
+} from './AdminPhaseThreePanels';
 
 interface AdminDashboardProps {
   firebaseUser: User | null;
@@ -76,6 +113,30 @@ interface AdminDashboardProps {
   searchAnalytics: SearchAnalytic[];
   readingList: ReadingListEntry[];
   readingLogs: ReadingLog[];
+  // Phase 2 data
+  recommendations: BookRecommendation[];
+  recEvents: RecommendationEvent[];
+  challenges: ReadingChallenge[];
+  challengeParticipants: ChallengeParticipant[];
+  badges: BadgeDefinition[];
+  userBadges: UserBadge[];
+  quotes: DailyQuote[];
+  bookOfWeeks: BookOfTheWeek[];
+  // Phase 3 data & controlled sidebar tab
+  activeTab: AdminTab;
+  onTabChange: (tab: AdminTab) => void;
+  quizzes: LiteracyQuiz[];
+  quizAttempts: QuizAttempt[];
+  quests: ReadingQuest[];
+  questParticipants: QuestParticipant[];
+  levels: LevelConfig[];
+  xpRules: XpRuleConfig[];
+  xpTransactions: XpTransaction[];
+  roomDecorations: RoomDecorationItem[];
+  roomThemes: RoomTheme[];
+  memberRooms: MemberReadingRoom[];
+  shelfConfig: ShelfConfig;
+  activityLogs: AdminActivityLog[];
   onCreateBook: (book: Omit<Book, 'createdAt' | 'updatedAt'>) => Promise<void>;
   onUpdateBook: (book: Book, updates: Partial<Book>) => Promise<void>;
   onUpdateBookCopies: (book: Book, delta: number) => Promise<void>;
@@ -112,6 +173,83 @@ interface AdminDashboardProps {
     languages: string[];
     collectionTypes: string[];
   }) => Promise<void>;
+  // Phase 2 handlers
+  onSaveRecommendation: (data: {
+    id?: string;
+    bookId: string;
+    groupTitle: string;
+    groupType: RecommendationGroupType;
+    reason: string;
+    startDate: string;
+    endDate: string;
+    sortOrder: number;
+    isActive: boolean;
+  }) => Promise<void>;
+  onDeleteRecommendation: (id: string) => Promise<void>;
+  onToggleRecommendation: (rec: BookRecommendation) => Promise<void>;
+  onSaveChallenge: (
+    data: Omit<ReadingChallenge, 'createdBy' | 'createdAt' | 'updatedAt'> & { id?: string }
+  ) => Promise<void>;
+  onDeleteChallenge: (id: string) => Promise<void>;
+  onToggleArchiveChallenge: (c: ReadingChallenge) => Promise<void>;
+  onToggleActiveChallenge: (c: ReadingChallenge) => Promise<void>;
+  onSeedDefaultChallenges: () => Promise<void>;
+  onSaveBadge: (
+    data: Omit<BadgeDefinition, 'createdBy' | 'createdAt' | 'updatedAt'> & { id?: string }
+  ) => Promise<void>;
+  onDeleteBadge: (id: string) => Promise<void>;
+  onToggleBadge: (b: BadgeDefinition) => Promise<void>;
+  onSeedDefaultBadges: () => Promise<void>;
+  onSaveQuote: (data: {
+    id?: string;
+    text: string;
+    author: string;
+    sourceBookTitle?: string;
+    sourceBookId?: string;
+    sourceRef?: string;
+    imageUrl?: string;
+    category: string;
+    scheduledDate?: string;
+    isActive: boolean;
+    isFeatured: boolean;
+  }) => Promise<void>;
+  onDeleteQuote: (id: string) => Promise<void>;
+  onToggleQuote: (q: DailyQuote) => Promise<void>;
+  onSeedDefaultQuotes: () => Promise<void>;
+  onSaveBookOfWeek: (data: {
+    id?: string;
+    bookId: string;
+    weekStartDate: string;
+    weekEndDate: string;
+    headline: string;
+    curatorNote: string;
+    highlightPoints: string[];
+    isActive: boolean;
+  }) => Promise<void>;
+  onDeleteBookOfWeek: (id: string) => Promise<void>;
+  onToggleBookOfWeek: (item: BookOfTheWeek) => Promise<void>;
+  onSeedDefaultBookOfWeek: () => Promise<void>;
+  // Phase 3 handlers
+  onSaveQuiz: (
+    quiz: Omit<LiteracyQuiz, 'createdBy' | 'createdAt' | 'updatedAt'>,
+    answers: QuizAnswerEntry[]
+  ) => Promise<void>;
+  onDeleteQuiz: (id: string) => Promise<void>;
+  onToggleQuiz: (quiz: LiteracyQuiz) => Promise<void>;
+  onSeedDefaultQuizzes: () => Promise<void>;
+  onSaveQuest: (q: Omit<ReadingQuest, 'createdBy' | 'createdAt' | 'updatedAt'>) => Promise<void>;
+  onDeleteQuest: (id: string) => Promise<void>;
+  onToggleQuest: (q: ReadingQuest) => Promise<void>;
+  onSeedDefaultQuests: () => Promise<void>;
+  onSaveLevel: (lvl: Omit<LevelConfig, 'updatedAt'>) => Promise<void>;
+  onSaveXpRule: (rule: Omit<XpRuleConfig, 'updatedAt'>) => Promise<void>;
+  onAdjustMemberXp: (userId: string, userName: string, amount: number, reason: string) => Promise<void>;
+  onSaveDecoration: (item: Omit<RoomDecorationItem, 'createdBy' | 'createdAt' | 'updatedAt'>) => Promise<void>;
+  onDeleteDecoration: (id: string) => Promise<void>;
+  onToggleDecoration: (item: RoomDecorationItem) => Promise<void>;
+  onSaveTheme: (theme: Omit<RoomTheme, 'updatedAt'>) => Promise<void>;
+  onSaveShelfConfig: (cfg: Omit<ShelfConfig, 'updatedAt'>) => Promise<void>;
+  onOpenMemberProfile: () => void;
   onGoToAdminLogin: () => void;
 }
 
@@ -123,18 +261,6 @@ const CATEGORIES = [
   'Sastra & Sejarah',
   'Sains & Teknologi',
 ];
-
-type AdminTab =
-  | 'aktivitas'
-  | 'upload'
-  | 'katalog'
-  | 'anggota'
-  | 'keterlambatan'
-  | 'favorit'
-  | 'reservasi'
-  | 'ulasan'
-  | 'pencarian'
-  | 'statistik';
 
 export function AdminDashboard({
   firebaseUser,
@@ -153,6 +279,28 @@ export function AdminDashboard({
   searchAnalytics,
   readingList,
   readingLogs,
+  recommendations,
+  recEvents,
+  challenges,
+  challengeParticipants,
+  badges,
+  userBadges,
+  quotes,
+  bookOfWeeks,
+  activeTab,
+  onTabChange,
+  quizzes,
+  quizAttempts,
+  quests,
+  questParticipants,
+  levels,
+  xpRules,
+  xpTransactions,
+  roomDecorations,
+  roomThemes,
+  memberRooms,
+  shelfConfig,
+  activityLogs,
   onCreateBook,
   onUpdateBook,
   onUpdateBookCopies,
@@ -169,9 +317,46 @@ export function AdminDashboard({
   onSaveCategory,
   onDeleteCategory,
   onSaveSearchSettings,
+  onSaveRecommendation,
+  onDeleteRecommendation,
+  onToggleRecommendation,
+  onSaveChallenge,
+  onDeleteChallenge,
+  onToggleArchiveChallenge,
+  onToggleActiveChallenge,
+  onSeedDefaultChallenges,
+  onSaveBadge,
+  onDeleteBadge,
+  onToggleBadge,
+  onSeedDefaultBadges,
+  onSaveQuote,
+  onDeleteQuote,
+  onToggleQuote,
+  onSeedDefaultQuotes,
+  onSaveBookOfWeek,
+  onDeleteBookOfWeek,
+  onToggleBookOfWeek,
+  onSeedDefaultBookOfWeek,
+  onSaveQuiz,
+  onDeleteQuiz,
+  onToggleQuiz,
+  onSeedDefaultQuizzes,
+  onSaveQuest,
+  onDeleteQuest,
+  onToggleQuest,
+  onSeedDefaultQuests,
+  onSaveLevel,
+  onSaveXpRule,
+  onAdjustMemberXp,
+  onSaveDecoration,
+  onDeleteDecoration,
+  onToggleDecoration,
+  onSaveTheme,
+  onSaveShelfConfig,
+  onOpenMemberProfile,
   onGoToAdminLogin,
 }: AdminDashboardProps) {
-  const [activeTab, setActiveTab] = useState<AdminTab>('aktivitas');
+  const setActiveTab = onTabChange;
   const [serverCheck, setServerCheck] = useState<{
     checked: boolean;
     authorized: boolean;
@@ -673,35 +858,12 @@ export function AdminDashboard({
         </div>
       </div>
 
-      {/* Sub-navigation Tabs */}
-      <div className="flex flex-wrap items-center gap-1 p-1 bg-[#E0F2FE]/80 border border-[#CBE0EE] rounded-lg w-fit">
-        {(
-          [
-            { id: 'aktivitas', label: 'Ringkasan' },
-            { id: 'upload', label: 'Unggah PDF' },
-            { id: 'katalog', label: `Katalog (${books.length})` },
-            { id: 'anggota', label: `Anggota (${members.length})` },
-            { id: 'keterlambatan', label: `Keterlambatan (${overdueCount})` },
-            { id: 'favorit', label: `Favorit (${favorites.length})` },
-            { id: 'reservasi', label: `Reservasi${pendingReservationCount > 0 ? ` (${pendingReservationCount})` : ''}` },
-            { id: 'ulasan', label: `Ulasan${openReportCount > 0 ? ` (${openReportCount} lap.)` : ''}` },
-            { id: 'pencarian', label: 'Pencarian & Metadata' },
-            { id: 'statistik', label: 'Statistik Baca' },
-          ] as const
-        ).map((tab) => (
-          <button
-            key={tab.id}
-            type="button"
-            onClick={() => setActiveTab(tab.id)}
-            className={`px-3 py-2 text-xs font-medium rounded-md transition-colors whitespace-nowrap ${
-              activeTab === tab.id
-                ? 'bg-white text-[#0F2740] shadow-xs'
-                : 'text-slate-600 hover:text-[#0F2740]'
-            }`}
-          >
-            {tab.label}
-          </button>
-        ))}
+      {/* Active Section Indicator (Controlled by shared left Admin Sidebar) */}
+      <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-2.5 bg-[#EFF7FC] border border-[#CBE0EE] rounded-xl text-xs text-slate-600">
+        <span>
+          Modul aktif: <strong className="text-[#0F2740] uppercase font-mono">{activeTab}</strong>
+        </span>
+        <span className="hidden sm:inline">Gunakan sidebar kiri untuk berpindah modul pengelolaan admin.</span>
       </div>
 
       {/* TAB 0: RINGKASAN & AKTIVITAS */}
@@ -1521,6 +1683,159 @@ export function AdminDashboard({
           readingList={readingList}
           readingLogs={readingLogs}
         />
+      )}
+
+      {/* PHASE 2 ADMIN TABS */}
+      {activeTab === 'rekomendasi' && (
+        <AdminRecommendationsTab
+          books={books}
+          recommendations={recommendations}
+          recEvents={recEvents}
+          onSaveRecommendation={onSaveRecommendation}
+          onDeleteRecommendation={onDeleteRecommendation}
+          onToggleRecommendation={onToggleRecommendation}
+        />
+      )}
+      {activeTab === 'challenge' && (
+        <AdminChallengesTab
+          challenges={challenges}
+          participants={challengeParticipants}
+          badges={badges}
+          categories={categories}
+          onSaveChallenge={onSaveChallenge}
+          onDeleteChallenge={onDeleteChallenge}
+          onToggleArchiveChallenge={onToggleArchiveChallenge}
+          onToggleActiveChallenge={onToggleActiveChallenge}
+          onSeedDefaultChallenges={onSeedDefaultChallenges}
+        />
+      )}
+      {activeTab === 'badge' && (
+        <AdminBadgesTab
+          badges={badges}
+          userBadges={userBadges}
+          onSaveBadge={onSaveBadge}
+          onDeleteBadge={onDeleteBadge}
+          onToggleBadge={onToggleBadge}
+          onSeedDefaultBadges={onSeedDefaultBadges}
+        />
+      )}
+      {activeTab === 'kutipan' && (
+        <AdminQuotesTab
+          quotes={quotes}
+          books={books}
+          onSaveQuote={onSaveQuote}
+          onDeleteQuote={onDeleteQuote}
+          onToggleQuote={onToggleQuote}
+          onSeedDefaultQuotes={onSeedDefaultQuotes}
+        />
+      )}
+      {activeTab === 'buku-minggu-ini' && (
+        <AdminBookOfWeekTab
+          books={books}
+          items={bookOfWeeks}
+          favorites={favorites}
+          loans={loans}
+          reservations={reservations}
+          onSaveBookOfWeek={onSaveBookOfWeek}
+          onDeleteBookOfWeek={onDeleteBookOfWeek}
+          onToggleBookOfWeek={onToggleBookOfWeek}
+          onSeedDefaultBookOfWeek={onSeedDefaultBookOfWeek}
+        />
+      )}
+
+      {/* PHASE 3 ADMIN TABS */}
+      {activeTab === 'kuis' && (
+        <AdminQuizzesTab
+          books={books}
+          quizzes={quizzes}
+          attempts={quizAttempts}
+          onSaveQuiz={onSaveQuiz}
+          onDeleteQuiz={onDeleteQuiz}
+          onToggleQuiz={onToggleQuiz}
+          onSeedDefaults={onSeedDefaultQuizzes}
+        />
+      )}
+      {activeTab === 'quest' && (
+        <AdminQuestsTab
+          quests={quests}
+          participants={questParticipants}
+          onSaveQuest={onSaveQuest}
+          onDeleteQuest={onDeleteQuest}
+          onToggleQuest={onToggleQuest}
+          onSeedDefaults={onSeedDefaultQuests}
+        />
+      )}
+      {activeTab === 'level-xp' && (
+        <AdminLevelXpTab
+          members={members}
+          levels={levels}
+          xpRules={xpRules}
+          transactions={xpTransactions}
+          onSaveLevel={onSaveLevel}
+          onSaveXpRule={onSaveXpRule}
+          onAdjustMemberXp={onAdjustMemberXp}
+        />
+      )}
+      {activeTab === 'achievement' && (
+        <AdminBadgesTab
+          badges={badges}
+          userBadges={userBadges}
+          onSaveBadge={onSaveBadge}
+          onDeleteBadge={onDeleteBadge}
+          onToggleBadge={onToggleBadge}
+          onSeedDefaultBadges={onSeedDefaultBadges}
+        />
+      )}
+      {(activeTab === 'reading-room' || activeTab === 'dekorasi') && (
+        <AdminRoomDecorationsTab
+          decorations={roomDecorations}
+          themes={roomThemes}
+          rooms={memberRooms}
+          onSaveDecoration={onSaveDecoration}
+          onDeleteDecoration={onDeleteDecoration}
+          onToggleDecoration={onToggleDecoration}
+          onSaveTheme={onSaveTheme}
+        />
+      )}
+      {(activeTab === 'laporan' ||
+        activeTab === 'activity-log' ||
+        activeTab === 'notifikasi' ||
+        activeTab === 'pengaturan-sistem') && (
+        <AdminShelfAndSystemPanel
+          mode={activeTab}
+          readingList={readingList}
+          shelfConfig={shelfConfig}
+          notifications={notifications}
+          activityLogs={activityLogs}
+          booksCount={books.length}
+          membersCount={members.length}
+          quizzesCount={quizzes.length}
+          questsCount={quests.length}
+          onSaveShelfConfig={onSaveShelfConfig}
+        />
+      )}
+      {activeTab === 'profil-admin' && (
+        <div className="bg-white border border-[#CBE0EE] rounded-2xl p-6 space-y-4 max-w-lg">
+          <h3 className="text-lg font-semibold text-[#0F2740]">Profil Administrator</h3>
+          <div className="text-sm space-y-1 text-slate-600">
+            <p>
+              <strong className="text-[#0F2740]">Nama:</strong> {profile?.displayName || firebaseUser?.displayName}
+            </p>
+            <p>
+              <strong className="text-[#0F2740]">Email:</strong> {firebaseUser?.email}
+            </p>
+            <p>
+              <strong className="text-[#0F2740]">Peran:</strong> Administrator
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={onOpenMemberProfile}
+            className="px-4 py-2 text-xs font-semibold rounded-lg bg-[#0369A1] text-white hover:bg-[#075985]"
+          >
+            Buka Pengaturan Profil &amp; Kata Sandi
+          </button>
+        </div>
       )}
 
       {/* Edit Book Modal */}

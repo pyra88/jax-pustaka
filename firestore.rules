@@ -151,18 +151,24 @@ service cloud.firestore {
           'type', 'title', 'message', 'overdueDays', 'isRead', 'createdAt', 'updatedAt'
         ]) &&
         data.keys().hasOnly([
-          'id', 'userId', 'userEmail', 'userName', 'loanId', 'reservationId', 'bookId', 'bookTitle',
-          'type', 'title', 'message', 'overdueDays', 'isRead', 'createdAt', 'updatedAt'
+          'id', 'userId', 'userEmail', 'userName', 'loanId', 'reservationId', 'challengeId', 'badgeId', 'questId',
+          'bookId', 'bookTitle', 'type', 'title', 'message', 'overdueDays', 'isRead', 'createdAt', 'updatedAt'
         ]) &&
         isValidId(data.id) &&
         isValidId(data.userId) &&
         (!('loanId' in data) || isValidId(data.loanId)) &&
         (!('reservationId' in data) || isValidId(data.reservationId)) &&
+        (!('challengeId' in data) || isValidId(data.challengeId)) &&
+        (!('badgeId' in data) || isValidId(data.badgeId)) &&
+        (!('questId' in data) || isValidId(data.questId)) &&
         isValidId(data.bookId) &&
         data.userEmail is string && data.userEmail.size() >= 3 && data.userEmail.size() <= 180 &&
         data.userName is string && data.userName.size() >= 1 && data.userName.size() <= 120 &&
         data.bookTitle is string && data.bookTitle.size() >= 1 && data.bookTitle.size() <= 200 &&
-        data.type is string && data.type in ['overdue_auto', 'due_soon', 'admin_reminder', 'reservation_update'] &&
+        data.type is string && data.type in [
+          'overdue_auto', 'due_soon', 'admin_reminder', 'reservation_update',
+          'challenge_completed', 'badge_earned', 'quest_completed', 'level_up'
+        ] &&
         data.title is string && data.title.size() >= 1 && data.title.size() <= 160 &&
         data.message is string && data.message.size() >= 1 && data.message.size() <= 600 &&
         data.overdueDays is int && data.overdueDays >= 0 && data.overdueDays <= 3650 &&
@@ -314,7 +320,9 @@ service cloud.firestore {
         ]) &&
         data.keys().hasOnly([
           'id', 'userId', 'bookId', 'bookTitle', 'bookAuthor', 'bookCategory',
-          'status', 'pagesRead', 'totalPages', 'minutesSpent', 'completedAt', 'createdAt', 'updatedAt'
+          'status', 'pagesRead', 'totalPages', 'minutesSpent', 'completedAt',
+          'shelfNote', 'startedAtIso', 'addedAtIso', 'completedAtIso', 'isPinned',
+          'createdAt', 'updatedAt'
         ]) &&
         isValidId(data.id) &&
         isValidId(data.userId) &&
@@ -322,11 +330,16 @@ service cloud.firestore {
         data.bookTitle is string && data.bookTitle.size() >= 1 && data.bookTitle.size() <= 200 &&
         data.bookAuthor is string && data.bookAuthor.size() >= 1 && data.bookAuthor.size() <= 120 &&
         data.bookCategory is string && data.bookCategory.size() >= 1 && data.bookCategory.size() <= 80 &&
-        data.status is string && data.status in ['want_to_read', 'reading', 'completed'] &&
+        data.status is string && data.status in ['want_to_read', 'reading', 'completed', 'paused'] &&
         data.pagesRead is int && data.pagesRead >= 0 && data.pagesRead <= 50000 &&
         data.totalPages is int && data.totalPages >= 1 && data.totalPages <= 20000 &&
         data.minutesSpent is int && data.minutesSpent >= 0 && data.minutesSpent <= 1000000 &&
         (!('completedAt' in data) || data.completedAt is timestamp) &&
+        (!('shelfNote' in data) || (data.shelfNote is string && data.shelfNote.size() <= 400)) &&
+        (!('startedAtIso' in data) || data.startedAtIso == '' || isIsoDate(data.startedAtIso)) &&
+        (!('addedAtIso' in data) || data.addedAtIso == '' || isIsoDate(data.addedAtIso)) &&
+        (!('completedAtIso' in data) || data.completedAtIso == '' || isIsoDate(data.completedAtIso)) &&
+        (!('isPinned' in data) || data.isPinned is bool) &&
         data.createdAt is timestamp &&
         data.updatedAt is timestamp;
     }
@@ -352,6 +365,234 @@ service cloud.firestore {
         (!('note' in data) || (data.note is string && data.note.size() <= 240)) &&
         data.createdAt is timestamp;
     }
+
+    function isIsoDate(val) {
+      return val is string && val.size() == 10 && val.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$');
+    }
+
+    function isValidRecommendation(data) {
+      return data.keys().hasAll([
+          'id', 'bookId', 'groupTitle', 'groupType', 'reason',
+          'startDate', 'endDate', 'sortOrder', 'isActive', 'clickCount',
+          'createdBy', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'id', 'bookId', 'groupTitle', 'groupType', 'reason',
+          'startDate', 'endDate', 'sortOrder', 'isActive', 'clickCount',
+          'createdBy', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidId(data.id) &&
+        isValidId(data.bookId) &&
+        data.groupTitle is string && data.groupTitle.size() >= 1 && data.groupTitle.size() <= 100 &&
+        data.groupType is string && data.groupType in ['featured', 'category', 'theme'] &&
+        data.reason is string && data.reason.size() >= 1 && data.reason.size() <= 400 &&
+        isIsoDate(data.startDate) &&
+        isIsoDate(data.endDate) &&
+        data.sortOrder is int && data.sortOrder >= 0 && data.sortOrder <= 10000 &&
+        data.isActive is bool &&
+        data.clickCount is int && data.clickCount >= 0 && data.clickCount <= 10000000 &&
+        isValidId(data.createdBy) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidRecommendationPref(data) {
+      return data.keys().hasAll(['userId', 'preferredCategories', 'dismissedBookIds', 'visitedAreas', 'updatedAt']) &&
+        data.keys().hasOnly(['userId', 'preferredCategories', 'dismissedBookIds', 'visitedAreas', 'updatedAt']) &&
+        isValidId(data.userId) &&
+        isBoundedStringList(data.preferredCategories, 10) &&
+        isBoundedStringList(data.dismissedBookIds, 50) &&
+        isBoundedStringList(data.visitedAreas, 20) &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidRecommendationEvent(data) {
+      return data.keys().hasAll(['id', 'bookId', 'bookTitle', 'source', 'action', 'activityDate', 'createdAt']) &&
+        data.keys().hasOnly(['id', 'bookId', 'bookTitle', 'source', 'action', 'recommendationId', 'activityDate', 'createdAt']) &&
+        isValidId(data.id) &&
+        isValidId(data.bookId) &&
+        data.bookTitle is string && data.bookTitle.size() >= 1 && data.bookTitle.size() <= 200 &&
+        data.source is string && data.source in ['curated', 'personalized', 'similar', 'popular', 'category'] &&
+        data.action is string && data.action in ['open', 'favorite', 'dismiss'] &&
+        (!('recommendationId' in data) || isValidId(data.recommendationId)) &&
+        isIsoDate(data.activityDate) &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidChallenge(data) {
+      return data.keys().hasAll([
+          'id', 'title', 'description', 'challengeType', 'targetValue',
+          'startDate', 'endDate', 'rewardType', 'rewardLabel', 'rewardXp',
+          'requiresClaim', 'isActive', 'isArchived', 'createdBy', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'id', 'title', 'description', 'coverUrl', 'challengeType', 'targetValue',
+          'targetCategory', 'startDate', 'endDate', 'rewardType', 'rewardLabel', 'rewardXp',
+          'rewardBadgeId', 'requiresClaim', 'eligibilityNote', 'isActive', 'isArchived',
+          'createdBy', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidId(data.id) &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 120 &&
+        data.description is string && data.description.size() >= 1 && data.description.size() <= 600 &&
+        (!('coverUrl' in data) || (data.coverUrl is string && data.coverUrl.size() <= 500)) &&
+        data.challengeType is string && data.challengeType in ['books_completed', 'pages_read', 'distinct_categories', 'reading_days', 'category_books'] &&
+        data.targetValue is int && data.targetValue >= 1 && data.targetValue <= 100000 &&
+        (!('targetCategory' in data) || (data.targetCategory is string && data.targetCategory.size() <= 80)) &&
+        isIsoDate(data.startDate) &&
+        isIsoDate(data.endDate) &&
+        data.rewardType is string && data.rewardType in ['xp', 'badge', 'decor'] &&
+        data.rewardLabel is string && data.rewardLabel.size() >= 1 && data.rewardLabel.size() <= 160 &&
+        data.rewardXp is int && data.rewardXp >= 0 && data.rewardXp <= 100000 &&
+        (!('rewardBadgeId' in data) || (data.rewardBadgeId is string && data.rewardBadgeId.size() <= 128)) &&
+        data.requiresClaim is bool &&
+        (!('eligibilityNote' in data) || (data.eligibilityNote is string && data.eligibilityNote.size() <= 300)) &&
+        data.isActive is bool &&
+        data.isArchived is bool &&
+        isValidId(data.createdBy) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidChallengeParticipant(data) {
+      return data.keys().hasAll([
+          'id', 'challengeId', 'userId', 'userName', 'status',
+          'progressValue', 'targetValue', 'rewardXpClaimed', 'joinedAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'id', 'challengeId', 'userId', 'userName', 'status',
+          'progressValue', 'targetValue', 'rewardXpClaimed', 'joinedAt',
+          'completedAt', 'claimedAt', 'updatedAt'
+        ]) &&
+        isValidId(data.id) &&
+        isValidId(data.challengeId) &&
+        isValidId(data.userId) &&
+        data.userName is string && data.userName.size() >= 1 && data.userName.size() <= 120 &&
+        data.status is string && data.status in ['joined', 'completed', 'claimed'] &&
+        data.progressValue is int && data.progressValue >= 0 && data.progressValue <= 100000 &&
+        data.targetValue is int && data.targetValue >= 1 && data.targetValue <= 100000 &&
+        data.rewardXpClaimed is int && data.rewardXpClaimed >= 0 && data.rewardXpClaimed <= 100000 &&
+        data.joinedAt is timestamp &&
+        (!('completedAt' in data) || data.completedAt is timestamp) &&
+        (!('claimedAt' in data) || data.claimedAt is timestamp) &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidBadgeDefinition(data) {
+      return data.keys().hasAll([
+          'id', 'code', 'name', 'description', 'iconName', 'colorTone',
+          'category', 'ruleType', 'targetValue', 'rewardXp', 'isActive',
+          'createdBy', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'id', 'code', 'name', 'description', 'iconName', 'iconUrl', 'colorTone',
+          'category', 'ruleType', 'targetValue', 'rewardXp', 'isActive',
+          'createdBy', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidId(data.id) &&
+        isValidId(data.code) &&
+        data.name is string && data.name.size() >= 1 && data.name.size() <= 100 &&
+        data.description is string && data.description.size() >= 1 && data.description.size() <= 400 &&
+        data.iconName is string && data.iconName in ['book', 'award', 'trophy', 'flame', 'compass', 'star', 'sparkles', 'shield', 'crown', 'pen'] &&
+        (!('iconUrl' in data) || (data.iconUrl is string && data.iconUrl.size() <= 500)) &&
+        data.colorTone is string && data.colorTone in ['blue', 'cream', 'red', 'emerald', 'amber'] &&
+        data.category is string && data.category in ['reading', 'challenge', 'exploration', 'activity', 'special'] &&
+        data.ruleType is string && data.ruleType in [
+          'books_completed', 'challenges_completed', 'reading_streak',
+          'distinct_categories', 'reviews_written', 'favorites_saved',
+          'exploration_visits', 'pages_read'
+        ] &&
+        data.targetValue is int && data.targetValue >= 1 && data.targetValue <= 100000 &&
+        data.rewardXp is int && data.rewardXp >= 0 && data.rewardXp <= 100000 &&
+        data.isActive is bool &&
+        isValidId(data.createdBy) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidUserBadge(data) {
+      return data.keys().hasAll([
+          'id', 'userId', 'userName', 'badgeId', 'badgeName',
+          'badgeCategory', 'rewardXp', 'earnedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'id', 'userId', 'userName', 'badgeId', 'badgeName',
+          'badgeCategory', 'rewardXp', 'earnedAt'
+        ]) &&
+        isValidId(data.id) &&
+        isValidId(data.userId) &&
+        data.userName is string && data.userName.size() >= 1 && data.userName.size() <= 120 &&
+        isValidId(data.badgeId) &&
+        data.badgeName is string && data.badgeName.size() >= 1 && data.badgeName.size() <= 100 &&
+        data.badgeCategory is string && data.badgeCategory in ['reading', 'challenge', 'exploration', 'activity', 'special'] &&
+        data.rewardXp is int && data.rewardXp >= 0 && data.rewardXp <= 100000 &&
+        data.earnedAt is timestamp;
+    }
+
+    function isValidQuote(data) {
+      return data.keys().hasAll([
+          'id', 'text', 'author', 'category', 'isActive', 'isFeatured',
+          'likeCount', 'createdBy', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'id', 'text', 'author', 'sourceBookTitle', 'sourceBookId',
+          'sourceRef', 'imageUrl', 'category',
+          'scheduledDate', 'isActive', 'isFeatured', 'likeCount',
+          'createdBy', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidId(data.id) &&
+        data.text is string && data.text.size() >= 1 && data.text.size() <= 600 &&
+        data.author is string && data.author.size() >= 1 && data.author.size() <= 120 &&
+        (!('sourceBookTitle' in data) || (data.sourceBookTitle is string && data.sourceBookTitle.size() <= 200)) &&
+        (!('sourceBookId' in data) || (data.sourceBookId is string && data.sourceBookId.size() <= 128)) &&
+        (!('sourceRef' in data) || (data.sourceRef is string && data.sourceRef.size() <= 200)) &&
+        (!('imageUrl' in data) || (data.imageUrl is string && data.imageUrl.size() <= 500)) &&
+        data.category is string && data.category.size() >= 1 && data.category.size() <= 80 &&
+        (!('scheduledDate' in data) || data.scheduledDate == '' || isIsoDate(data.scheduledDate)) &&
+        data.isActive is bool &&
+        data.isFeatured is bool &&
+        data.likeCount is int && data.likeCount >= 0 && data.likeCount <= 10000000 &&
+        isValidId(data.createdBy) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidQuoteLike(data) {
+      return data.keys().hasAll(['id', 'userId', 'quoteId', 'quoteText', 'quoteAuthor', 'createdAt']) &&
+        data.keys().hasOnly(['id', 'userId', 'quoteId', 'quoteText', 'quoteAuthor', 'createdAt']) &&
+        isValidId(data.id) &&
+        isValidId(data.userId) &&
+        isValidId(data.quoteId) &&
+        data.quoteText is string && data.quoteText.size() >= 1 && data.quoteText.size() <= 600 &&
+        data.quoteAuthor is string && data.quoteAuthor.size() >= 1 && data.quoteAuthor.size() <= 120 &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidBookOfTheWeek(data) {
+      return data.keys().hasAll([
+          'id', 'bookId', 'weekStartDate', 'weekEndDate', 'headline',
+          'curatorNote', 'highlightPoints', 'isActive', 'viewCount',
+          'createdBy', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'id', 'bookId', 'weekStartDate', 'weekEndDate', 'headline',
+          'curatorNote', 'highlightPoints', 'isActive', 'viewCount',
+          'changeHistory', 'createdBy', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidId(data.id) &&
+        isValidId(data.bookId) &&
+        isIsoDate(data.weekStartDate) &&
+        isIsoDate(data.weekEndDate) &&
+        data.headline is string && data.headline.size() >= 1 && data.headline.size() <= 160 &&
+        data.curatorNote is string && data.curatorNote.size() >= 1 && data.curatorNote.size() <= 1000 &&
+        isBoundedStringList(data.highlightPoints, 6) &&
+        data.isActive is bool &&
+        data.viewCount is int && data.viewCount >= 0 && data.viewCount <= 10000000 &&
+        (!('changeHistory' in data) || (data.changeHistory is list && data.changeHistory.size() <= 20)) &&
+        isValidId(data.createdBy) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
 
     match /test/connection {
       allow get: if isSignedIn();
@@ -505,6 +746,32 @@ service cloud.firestore {
             'reservationId' in incoming() &&
             exists(/databases/$(database)/documents/reservations/$(incoming().reservationId)) &&
             isAdmin()
+          ) ||
+          (
+            incoming().type == 'challenge_completed' &&
+            'challengeId' in incoming() &&
+            exists(/databases/$(database)/documents/challenges/$(incoming().challengeId)) &&
+            isActiveUser() &&
+            incoming().userId == request.auth.uid
+          ) ||
+          (
+            incoming().type == 'badge_earned' &&
+            'badgeId' in incoming() &&
+            exists(/databases/$(database)/documents/badges/$(incoming().badgeId)) &&
+            isActiveUser() &&
+            incoming().userId == request.auth.uid
+          ) ||
+          (
+            incoming().type == 'quest_completed' &&
+            'questId' in incoming() &&
+            exists(/databases/$(database)/documents/quests/$(incoming().questId)) &&
+            isActiveUser() &&
+            incoming().userId == request.auth.uid
+          ) ||
+          (
+            incoming().type == 'level_up' &&
+            isActiveUser() &&
+            incoming().userId == request.auth.uid
           ) ||
           (
             'loanId' in incoming() &&
@@ -756,7 +1023,10 @@ service cloud.firestore {
         incoming().createdAt == existing().createdAt &&
         incoming().updatedAt == request.time &&
         incoming().diff(existing()).affectedKeys().hasOnly([
-          'status', 'pagesRead', 'totalPages', 'minutesSpent', 'completedAt', 'bookTitle', 'bookAuthor', 'bookCategory', 'updatedAt'
+          'status', 'pagesRead', 'totalPages', 'minutesSpent', 'completedAt',
+          'bookTitle', 'bookAuthor', 'bookCategory',
+          'shelfNote', 'startedAtIso', 'addedAtIso', 'completedAtIso', 'isPinned',
+          'updatedAt'
         ]);
       allow delete: if isSignedIn() && isValidId(entryId) && existing().userId == request.auth.uid;
     }
@@ -775,6 +1045,807 @@ service cloud.firestore {
         exists(/databases/$(database)/documents/books/$(incoming().bookId));
       allow update: if false;
       allow delete: if isSignedIn() && isValidId(logId) && existing().userId == request.auth.uid;
+    }
+
+    /* =====================================================================
+     * PHASE 2 RULES (FITUR 6–10)
+     * ===================================================================== */
+
+    // 6a. REKOMENDASI KURASI ADMIN
+    match /recommendations/{recId} {
+      allow get: if isValidId(recId);
+      allow list: if true;
+      allow create: if isValidId(recId) &&
+        isValidRecommendation(incoming()) &&
+        isAdmin() &&
+        incoming().id == recId &&
+        incoming().clickCount == 0 &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isSignedIn() &&
+        isValidId(recId) &&
+        isValidRecommendation(incoming()) &&
+        incoming().id == existing().id &&
+        incoming().createdBy == existing().createdBy &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        (
+          isAdmin() ||
+          (
+            isActiveUser() &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['clickCount', 'updatedAt']) &&
+            incoming().clickCount == existing().clickCount + 1
+          )
+        );
+      allow delete: if isValidId(recId) && isAdmin();
+    }
+
+    // 6b. PREFERENSI REKOMENDASI & EKSPLORASI PRIBADI (Strict owner-only)
+    match /recommendationPrefs/{userId} {
+      allow get: if isSignedIn() && isValidId(userId) && (request.auth.uid == userId || isAdmin());
+      allow list: if false;
+      allow create: if isSignedIn() &&
+        isValidId(userId) &&
+        isValidRecommendationPref(incoming()) &&
+        incoming().userId == userId &&
+        incoming().userId == request.auth.uid &&
+        incoming().updatedAt == request.time;
+      allow update: if isSignedIn() &&
+        isValidId(userId) &&
+        isValidRecommendationPref(incoming()) &&
+        existing().userId == request.auth.uid &&
+        incoming().userId == existing().userId &&
+        incoming().updatedAt == request.time;
+      allow delete: if isSignedIn() && isValidId(userId) && existing().userId == request.auth.uid;
+    }
+
+    // 6c. LOG INTERAKSI REKOMENDASI ANONIM (No PII)
+    match /recommendationEvents/{eventId} {
+      allow get: if isValidId(eventId) && isAdmin();
+      allow list: if isAdmin();
+      allow create: if isSignedIn() &&
+        isValidId(eventId) &&
+        isValidRecommendationEvent(incoming()) &&
+        isActiveUser() &&
+        incoming().id == eventId &&
+        incoming().createdAt == request.time;
+      allow update: if false;
+      allow delete: if isValidId(eventId) && isAdmin();
+    }
+
+    // 7a. READING CHALLENGES
+    match /challenges/{challengeId} {
+      allow get: if isValidId(challengeId);
+      allow list: if true;
+      allow create: if isValidId(challengeId) &&
+        isValidChallenge(incoming()) &&
+        isAdmin() &&
+        incoming().id == challengeId &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isValidId(challengeId) &&
+        isValidChallenge(incoming()) &&
+        isAdmin() &&
+        incoming().id == existing().id &&
+        incoming().createdBy == existing().createdBy &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time;
+      allow delete: if isValidId(challengeId) && isAdmin();
+    }
+
+    // 7b. PESERTA & PROGRES READING CHALLENGE (Anti-duplikat & terminal claimed lock)
+    match /challengeParticipants/{partId} {
+      allow get: if isSignedIn() && isValidId(partId) && (existing().userId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (resource.data.userId == request.auth.uid || isAdmin());
+      allow create: if isSignedIn() &&
+        isValidId(partId) &&
+        isValidChallengeParticipant(incoming()) &&
+        isActiveUser() &&
+        incoming().id == partId &&
+        incoming().userId == request.auth.uid &&
+        partId == incoming().userId + '_' + incoming().challengeId &&
+        incoming().status == 'joined' &&
+        incoming().progressValue == 0 &&
+        incoming().rewardXpClaimed == 0 &&
+        incoming().joinedAt == request.time &&
+        incoming().updatedAt == request.time &&
+        exists(/databases/$(database)/documents/challenges/$(incoming().challengeId));
+      allow update: if isSignedIn() &&
+        isValidId(partId) &&
+        isValidChallengeParticipant(incoming()) &&
+        incoming().id == existing().id &&
+        incoming().userId == existing().userId &&
+        incoming().challengeId == existing().challengeId &&
+        incoming().joinedAt == existing().joinedAt &&
+        incoming().updatedAt == request.time &&
+        (
+          isAdmin() ||
+          (
+            isActiveUser() &&
+            existing().userId == request.auth.uid &&
+            existing().status != 'claimed' &&
+            incoming().progressValue >= existing().progressValue &&
+            incoming().rewardXpClaimed <= get(/databases/$(database)/documents/challenges/$(existing().challengeId)).data.rewardXp &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'status', 'progressValue', 'targetValue', 'rewardXpClaimed',
+              'completedAt', 'claimedAt', 'userName', 'updatedAt'
+            ]) &&
+            (
+              (incoming().status == 'joined' && incoming().rewardXpClaimed == 0) ||
+              (incoming().status == 'completed' && incoming().progressValue >= incoming().targetValue && incoming().rewardXpClaimed == 0) ||
+              (incoming().status == 'claimed' && incoming().progressValue >= incoming().targetValue)
+            )
+          )
+        );
+      allow delete: if isValidId(partId) && isAdmin();
+    }
+
+    // 8a. DEFINISI BADGE
+    match /badges/{badgeId} {
+      allow get: if isValidId(badgeId);
+      allow list: if true;
+      allow create: if isValidId(badgeId) &&
+        isValidBadgeDefinition(incoming()) &&
+        isAdmin() &&
+        incoming().id == badgeId &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isValidId(badgeId) &&
+        isValidBadgeDefinition(incoming()) &&
+        isAdmin() &&
+        incoming().id == existing().id &&
+        incoming().createdBy == existing().createdBy &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time;
+      allow delete: if isValidId(badgeId) && isAdmin();
+    }
+
+    // 8b. PEROLEHAN BADGE ANGGOTA (ID deterministik mencegah duplikasi)
+    match /userBadges/{ubId} {
+      allow get: if isSignedIn() && isValidId(ubId) && (existing().userId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (resource.data.userId == request.auth.uid || isAdmin());
+      allow create: if isSignedIn() &&
+        isValidId(ubId) &&
+        isValidUserBadge(incoming()) &&
+        isActiveUser() &&
+        incoming().id == ubId &&
+        incoming().userId == request.auth.uid &&
+        ubId == incoming().userId + '_' + incoming().badgeId &&
+        incoming().earnedAt == request.time &&
+        exists(/databases/$(database)/documents/badges/$(incoming().badgeId)) &&
+        incoming().rewardXp == get(/databases/$(database)/documents/badges/$(incoming().badgeId)).data.rewardXp;
+      allow update: if false;
+      allow delete: if isValidId(ubId) && isAdmin();
+    }
+
+    // 9a. QUOTE OF THE DAY
+    match /quotes/{quoteId} {
+      allow get: if isValidId(quoteId);
+      allow list: if true;
+      allow create: if isValidId(quoteId) &&
+        isValidQuote(incoming()) &&
+        isAdmin() &&
+        incoming().id == quoteId &&
+        incoming().likeCount == 0 &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isSignedIn() &&
+        isValidId(quoteId) &&
+        isValidQuote(incoming()) &&
+        incoming().id == existing().id &&
+        incoming().createdBy == existing().createdBy &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        (
+          isAdmin() ||
+          (
+            isActiveUser() &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['likeCount', 'updatedAt']) &&
+            (
+              incoming().likeCount == existing().likeCount + 1 ||
+              (existing().likeCount > 0 && incoming().likeCount == existing().likeCount - 1)
+            )
+          )
+        );
+      allow delete: if isValidId(quoteId) && isAdmin();
+    }
+
+    // 9b. KUTIPAN DISUKAI / DISIMPAN ANGGOTA
+    match /quoteLikes/{likeId} {
+      allow get: if isSignedIn() && isValidId(likeId) && (existing().userId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (resource.data.userId == request.auth.uid || isAdmin());
+      allow create: if isSignedIn() &&
+        isValidId(likeId) &&
+        isValidQuoteLike(incoming()) &&
+        isActiveUser() &&
+        incoming().id == likeId &&
+        incoming().userId == request.auth.uid &&
+        likeId == incoming().userId + '_' + incoming().quoteId &&
+        incoming().createdAt == request.time &&
+        exists(/databases/$(database)/documents/quotes/$(incoming().quoteId));
+      allow update: if false;
+      allow delete: if isSignedIn() && isValidId(likeId) && existing().userId == request.auth.uid;
+    }
+
+    // 10. BOOK OF THE WEEK
+    match /bookOfWeeks/{bowId} {
+      allow get: if isValidId(bowId);
+      allow list: if true;
+      allow create: if isValidId(bowId) &&
+        isValidBookOfTheWeek(incoming()) &&
+        isAdmin() &&
+        incoming().id == bowId &&
+        incoming().viewCount == 0 &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isSignedIn() &&
+        isValidId(bowId) &&
+        isValidBookOfTheWeek(incoming()) &&
+        incoming().id == existing().id &&
+        incoming().createdBy == existing().createdBy &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        (
+          isAdmin() ||
+          (
+            isActiveUser() &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['viewCount', 'updatedAt']) &&
+            incoming().viewCount == existing().viewCount + 1
+          )
+        );
+      allow delete: if isValidId(bowId) && isAdmin();
+    }
+
+    /* =====================================================================
+     * PHASE 3 VALIDATORS & RULES (FITUR 11–15)
+     * ===================================================================== */
+
+    function isValidLiteracyQuiz(data) {
+      return data.keys().hasAll([
+          'id', 'bookId', 'bookTitle', 'title', 'description', 'difficulty',
+          'durationMinutes', 'maxAttempts', 'passingPercent', 'rewardXp',
+          'questions', 'isActive', 'createdBy', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'id', 'bookId', 'bookTitle', 'bookCoverUrl', 'title', 'description', 'difficulty',
+          'durationMinutes', 'maxAttempts', 'passingPercent', 'rewardXp',
+          'questions', 'isActive', 'createdBy', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidId(data.id) &&
+        isValidId(data.bookId) &&
+        data.bookTitle is string && data.bookTitle.size() >= 1 && data.bookTitle.size() <= 200 &&
+        (!('bookCoverUrl' in data) || (data.bookCoverUrl is string && data.bookCoverUrl.size() <= 500)) &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 160 &&
+        data.description is string && data.description.size() <= 800 &&
+        data.difficulty is string && data.difficulty in ['mudah', 'sedang', 'sulit'] &&
+        data.durationMinutes is int && data.durationMinutes >= 0 && data.durationMinutes <= 180 &&
+        data.maxAttempts is int && data.maxAttempts >= 0 && data.maxAttempts <= 100 &&
+        data.passingPercent is int && data.passingPercent >= 1 && data.passingPercent <= 100 &&
+        data.rewardXp is int && data.rewardXp >= 0 && data.rewardXp <= 10000 &&
+        data.questions is list && data.questions.size() >= 1 && data.questions.size() <= 50 &&
+        data.isActive is bool &&
+        isValidId(data.createdBy) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidQuizAnswerKey(data) {
+      return data.keys().hasAll(['quizId', 'answers', 'updatedBy', 'updatedAt']) &&
+        data.keys().hasOnly(['quizId', 'answers', 'updatedBy', 'updatedAt']) &&
+        isValidId(data.quizId) &&
+        data.answers is list && data.answers.size() <= 50 &&
+        isValidId(data.updatedBy) &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidQuizAttempt(data) {
+      return data.keys().hasAll([
+          'id', 'quizId', 'quizTitle', 'bookId', 'bookTitle',
+          'userId', 'userName', 'answers', 'results',
+          'correctCount', 'totalQuestions', 'scorePercent', 'passed',
+          'xpAwarded', 'gradedBy', 'durationSeconds', 'submittedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'id', 'quizId', 'quizTitle', 'bookId', 'bookTitle',
+          'userId', 'userName', 'answers', 'results',
+          'correctCount', 'totalQuestions', 'scorePercent', 'passed',
+          'xpAwarded', 'gradedBy', 'durationSeconds', 'submittedAt'
+        ]) &&
+        isValidId(data.id) &&
+        isValidId(data.quizId) &&
+        isValidId(data.bookId) &&
+        isValidId(data.userId) &&
+        data.quizTitle is string && data.quizTitle.size() >= 1 && data.quizTitle.size() <= 160 &&
+        data.bookTitle is string && data.bookTitle.size() >= 1 && data.bookTitle.size() <= 200 &&
+        data.userName is string && data.userName.size() >= 1 && data.userName.size() <= 120 &&
+        data.answers is map &&
+        data.results is list && data.results.size() <= 50 &&
+        data.correctCount is int && data.correctCount >= 0 && data.correctCount <= 50 &&
+        data.totalQuestions is int && data.totalQuestions >= 0 && data.totalQuestions <= 50 &&
+        data.scorePercent is number && data.scorePercent >= 0 && data.scorePercent <= 100 &&
+        data.passed is bool &&
+        data.xpAwarded is int && data.xpAwarded >= 0 && data.xpAwarded <= 10000 &&
+        data.gradedBy is string && data.gradedBy in ['server', 'client_preview'] &&
+        data.durationSeconds is int && data.durationSeconds >= 0 && data.durationSeconds <= 86400 &&
+        data.submittedAt is timestamp;
+    }
+
+    function isValidShelfConfig(data) {
+      return data.keys().hasAll([
+          'id', 'defaultCategories', 'maxBooksPerShelf', 'allowPersonalNotes', 'allowCustomSort', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'id', 'defaultCategories', 'maxBooksPerShelf', 'allowPersonalNotes', 'allowCustomSort', 'updatedAt'
+        ]) &&
+        isValidId(data.id) &&
+        isBoundedStringList(data.defaultCategories, 12) &&
+        data.maxBooksPerShelf is int && data.maxBooksPerShelf >= 1 && data.maxBooksPerShelf <= 1000 &&
+        data.allowPersonalNotes is bool &&
+        data.allowCustomSort is bool &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidPersonalShelfPrefs(data) {
+      return data.keys().hasAll(['userId', 'theme', 'viewMode', 'sortBy', 'updatedAt']) &&
+        data.keys().hasOnly(['userId', 'theme', 'viewMode', 'sortBy', 'updatedAt']) &&
+        isValidId(data.userId) &&
+        data.theme is string && data.theme in ['cream_wood', 'sky_modern', 'sage_cozy', 'minimal_card'] &&
+        data.viewMode is string && data.viewMode in ['bookshelf', 'grid', 'compact'] &&
+        data.sortBy is string && data.sortBy in ['recent', 'title', 'progress', 'category'] &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidReadingQuest(data) {
+      return data.keys().hasAll([
+          'id', 'title', 'description', 'questType', 'actionType', 'iconName',
+          'targetValue', 'rewardType', 'rewardLabel', 'rewardXp',
+          'startDate', 'endDate', 'maxClaims', 'isActive', 'isArchived',
+          'createdBy', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'id', 'title', 'description', 'questType', 'actionType', 'iconName',
+          'targetValue', 'rewardType', 'rewardLabel', 'rewardXp',
+          'rewardBadgeId', 'rewardDecorationId',
+          'startDate', 'endDate', 'maxClaims', 'isActive', 'isArchived',
+          'createdBy', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidId(data.id) &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 140 &&
+        data.description is string && data.description.size() >= 1 && data.description.size() <= 600 &&
+        data.questType is string && data.questType in ['daily', 'weekly', 'special'] &&
+        data.actionType is string && data.actionType in [
+          'add_to_shelf', 'complete_book', 'write_review', 'join_challenge',
+          'complete_quiz', 'explore_3d', 'save_favorite', 'save_quote'
+        ] &&
+        data.iconName is string && data.iconName in [
+          'book', 'award', 'trophy', 'flame', 'compass', 'star', 'sparkles', 'shield', 'crown', 'pen'
+        ] &&
+        data.targetValue is int && data.targetValue >= 1 && data.targetValue <= 1000 &&
+        data.rewardType is string && data.rewardType in ['xp', 'badge', 'decoration'] &&
+        data.rewardLabel is string && data.rewardLabel.size() >= 1 && data.rewardLabel.size() <= 160 &&
+        data.rewardXp is int && data.rewardXp >= 0 && data.rewardXp <= 10000 &&
+        (!('rewardBadgeId' in data) || (data.rewardBadgeId is string && data.rewardBadgeId.size() <= 128)) &&
+        (!('rewardDecorationId' in data) || (data.rewardDecorationId is string && data.rewardDecorationId.size() <= 128)) &&
+        isIsoDate(data.startDate) &&
+        isIsoDate(data.endDate) &&
+        data.maxClaims is int && data.maxClaims >= 1 && data.maxClaims <= 100 &&
+        data.isActive is bool &&
+        data.isArchived is bool &&
+        isValidId(data.createdBy) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidQuestParticipant(data) {
+      return data.keys().hasAll([
+          'id', 'questId', 'userId', 'userName', 'periodKey',
+          'status', 'progressValue', 'targetValue', 'rewardXpClaimed',
+          'joinedAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'id', 'questId', 'userId', 'userName', 'periodKey',
+          'status', 'progressValue', 'targetValue', 'rewardXpClaimed',
+          'joinedAt', 'completedAt', 'claimedAt', 'updatedAt'
+        ]) &&
+        isValidId(data.id) &&
+        isValidId(data.questId) &&
+        isValidId(data.userId) &&
+        data.userName is string && data.userName.size() >= 1 && data.userName.size() <= 120 &&
+        data.periodKey is string && data.periodKey.size() >= 1 && data.periodKey.size() <= 32 &&
+        data.status is string && data.status in ['joined', 'completed', 'claimed'] &&
+        data.progressValue is int && data.progressValue >= 0 && data.progressValue <= 10000 &&
+        data.targetValue is int && data.targetValue >= 1 && data.targetValue <= 10000 &&
+        data.rewardXpClaimed is int && data.rewardXpClaimed >= 0 && data.rewardXpClaimed <= 10000 &&
+        data.joinedAt is timestamp &&
+        (!('completedAt' in data) || data.completedAt is timestamp) &&
+        (!('claimedAt' in data) || data.claimedAt is timestamp) &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidLevelConfig(data) {
+      return data.keys().hasAll(['id', 'level', 'name', 'description', 'minXp', 'updatedAt']) &&
+        data.keys().hasOnly(['id', 'level', 'name', 'description', 'minXp', 'rewardLabel', 'unlockDecorationId', 'updatedAt']) &&
+        isValidId(data.id) &&
+        data.level is int && data.level >= 1 && data.level <= 100 &&
+        data.name is string && data.name.size() >= 1 && data.name.size() <= 80 &&
+        data.description is string && data.description.size() <= 300 &&
+        data.minXp is int && data.minXp >= 0 && data.minXp <= 10000000 &&
+        (!('rewardLabel' in data) || (data.rewardLabel is string && data.rewardLabel.size() <= 160)) &&
+        (!('unlockDecorationId' in data) || (data.unlockDecorationId is string && data.unlockDecorationId.size() <= 128)) &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidXpRuleConfig(data) {
+      return data.keys().hasAll(['id', 'sourceType', 'label', 'points', 'maxPerDay', 'isActive', 'updatedAt']) &&
+        data.keys().hasOnly(['id', 'sourceType', 'label', 'points', 'maxPerDay', 'isActive', 'updatedAt']) &&
+        isValidId(data.id) &&
+        data.sourceType is string && data.sourceType in [
+          'book_completed', 'quiz_completed', 'challenge_completed', 'quest_completed',
+          'review_written', 'badge_earned', 'achievement_completed', 'admin_adjustment'
+        ] &&
+        data.label is string && data.label.size() >= 1 && data.label.size() <= 120 &&
+        data.points is int && data.points >= 0 && data.points <= 10000 &&
+        data.maxPerDay is int && data.maxPerDay >= 0 && data.maxPerDay <= 1000 &&
+        data.isActive is bool &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidXpTransaction(data) {
+      return data.keys().hasAll(['id', 'userId', 'userName', 'sourceType', 'refId', 'amount', 'reason', 'createdBy', 'createdAt']) &&
+        data.keys().hasOnly(['id', 'userId', 'userName', 'sourceType', 'refId', 'amount', 'reason', 'createdBy', 'createdAt']) &&
+        isValidId(data.id) &&
+        isValidId(data.userId) &&
+        data.userName is string && data.userName.size() >= 1 && data.userName.size() <= 120 &&
+        data.sourceType is string && data.sourceType in [
+          'book_completed', 'quiz_completed', 'challenge_completed', 'quest_completed',
+          'review_written', 'badge_earned', 'achievement_completed', 'admin_adjustment'
+        ] &&
+        data.refId is string && data.refId.size() >= 1 && data.refId.size() <= 128 &&
+        data.amount is int && data.amount >= -100000 && data.amount <= 100000 &&
+        data.reason is string && data.reason.size() >= 1 && data.reason.size() <= 240 &&
+        isValidId(data.createdBy) &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidRoomDecoration(data) {
+      return data.keys().hasAll([
+          'id', 'name', 'description', 'category', 'artworkKey', 'colorAccent',
+          'unlockSource', 'isActive', 'defaultScale', 'createdBy', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'id', 'name', 'description', 'category', 'artworkKey', 'imageUrl', 'colorAccent',
+          'unlockSource', 'unlockLevel', 'unlockRefId',
+          'isActive', 'defaultScale', 'createdBy', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidId(data.id) &&
+        data.name is string && data.name.size() >= 1 && data.name.size() <= 100 &&
+        data.description is string && data.description.size() <= 300 &&
+        data.category is string && data.category in [
+          'meja', 'kursi', 'rak', 'lampu', 'karpet', 'tanaman', 'lukisan', 'jam', 'jendela', 'tirai', 'ornamen'
+        ] &&
+        data.artworkKey is string && data.artworkKey.size() >= 1 && data.artworkKey.size() <= 64 &&
+        (!('imageUrl' in data) || (data.imageUrl is string && data.imageUrl.size() <= 500)) &&
+        data.colorAccent is string && data.colorAccent.size() >= 3 && data.colorAccent.size() <= 32 &&
+        data.unlockSource is string && data.unlockSource in ['free', 'level', 'quest', 'badge', 'admin'] &&
+        (!('unlockLevel' in data) || (data.unlockLevel is int && data.unlockLevel >= 1 && data.unlockLevel <= 100)) &&
+        (!('unlockRefId' in data) || (data.unlockRefId is string && data.unlockRefId.size() <= 128)) &&
+        data.isActive is bool &&
+        data.defaultScale is number && data.defaultScale >= 0.4 && data.defaultScale <= 2.0 &&
+        isValidId(data.createdBy) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidRoomTheme(data) {
+      return data.keys().hasAll([
+          'id', 'name', 'description', 'wallColor', 'wallAccentColor',
+          'floorColor', 'floorTrimColor', 'windowGlow', 'isDefault', 'isActive', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'id', 'name', 'description', 'wallColor', 'wallAccentColor',
+          'floorColor', 'floorTrimColor', 'windowGlow', 'isDefault', 'isActive', 'updatedAt'
+        ]) &&
+        isValidId(data.id) &&
+        data.name is string && data.name.size() >= 1 && data.name.size() <= 80 &&
+        data.description is string && data.description.size() <= 240 &&
+        data.wallColor is string && data.wallColor.size() >= 3 && data.wallColor.size() <= 40 &&
+        data.wallAccentColor is string && data.wallAccentColor.size() >= 3 && data.wallAccentColor.size() <= 40 &&
+        data.floorColor is string && data.floorColor.size() >= 3 && data.floorColor.size() <= 40 &&
+        data.floorTrimColor is string && data.floorTrimColor.size() >= 3 && data.floorTrimColor.size() <= 40 &&
+        data.windowGlow is string && data.windowGlow.size() >= 3 && data.windowGlow.size() <= 40 &&
+        data.isDefault is bool &&
+        data.isActive is bool &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidMemberInventory(data) {
+      return data.keys().hasAll(['id', 'userId', 'decorationId', 'source', 'sourceLabel', 'acquiredAt']) &&
+        data.keys().hasOnly(['id', 'userId', 'decorationId', 'source', 'sourceLabel', 'acquiredAt']) &&
+        isValidId(data.id) &&
+        isValidId(data.userId) &&
+        isValidId(data.decorationId) &&
+        data.source is string && data.source in ['free', 'level', 'quest', 'badge', 'admin'] &&
+        data.sourceLabel is string && data.sourceLabel.size() >= 1 && data.sourceLabel.size() <= 140 &&
+        data.acquiredAt is timestamp;
+    }
+
+    function isValidMemberReadingRoom(data) {
+      return data.keys().hasAll(['userId', 'ownerName', 'roomName', 'themeId', 'isPublic', 'placements', 'updatedAt']) &&
+        data.keys().hasOnly(['userId', 'ownerName', 'roomName', 'themeId', 'isPublic', 'placements', 'updatedAt']) &&
+        isValidId(data.userId) &&
+        data.ownerName is string && data.ownerName.size() >= 1 && data.ownerName.size() <= 120 &&
+        data.roomName is string && data.roomName.size() >= 1 && data.roomName.size() <= 80 &&
+        isValidId(data.themeId) &&
+        data.isPublic is bool &&
+        data.placements is list && data.placements.size() <= 40 &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidAdminActivityLog(data) {
+      return data.keys().hasAll(['id', 'actorId', 'actorName', 'action', 'targetType', 'targetId', 'summary', 'createdAt']) &&
+        data.keys().hasOnly(['id', 'actorId', 'actorName', 'action', 'targetType', 'targetId', 'summary', 'reason', 'createdAt']) &&
+        isValidId(data.id) &&
+        isValidId(data.actorId) &&
+        data.actorName is string && data.actorName.size() >= 1 && data.actorName.size() <= 120 &&
+        data.action is string && data.action.size() >= 1 && data.action.size() <= 80 &&
+        data.targetType is string && data.targetType.size() >= 1 && data.targetType.size() <= 60 &&
+        data.targetId is string && data.targetId.size() >= 1 && data.targetId.size() <= 128 &&
+        data.summary is string && data.summary.size() >= 1 && data.summary.size() <= 320 &&
+        (!('reason' in data) || (data.reason is string && data.reason.size() <= 320)) &&
+        data.createdAt is timestamp;
+    }
+
+    // 11a. KUIS LITERASI (Soal publik tanpa kunci jawaban)
+    match /quizzes/{quizId} {
+      allow get: if isValidId(quizId);
+      allow list: if true;
+      allow create: if isValidId(quizId) &&
+        isValidLiteracyQuiz(incoming()) &&
+        isAdmin() &&
+        incoming().id == quizId &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isValidId(quizId) &&
+        isValidLiteracyQuiz(incoming()) &&
+        isAdmin() &&
+        incoming().id == existing().id &&
+        incoming().updatedAt == request.time;
+      allow delete: if isValidId(quizId) && isAdmin();
+    }
+
+    // 11b. KUNCI JAWABAN KUIS (list admin-only; get signed-in agar fallback preview berfungsi saat backend tanpa service account)
+    match /quizAnswerKeys/{quizId} {
+      allow get: if isSignedIn() && isValidId(quizId);
+      allow list: if isAdmin();
+      allow create, update: if isValidId(quizId) &&
+        isValidQuizAnswerKey(incoming()) &&
+        isAdmin() &&
+        incoming().quizId == quizId &&
+        incoming().updatedAt == request.time;
+      allow delete: if isValidId(quizId) && isAdmin();
+    }
+
+    // 11c. RIWAYAT PENGERJAAN KUIS
+    match /quizAttempts/{attemptId} {
+      allow get: if isSignedIn() && isValidId(attemptId) && (existing().userId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (resource.data.userId == request.auth.uid || isAdmin());
+      allow create: if isSignedIn() &&
+        isValidId(attemptId) &&
+        isValidQuizAttempt(incoming()) &&
+        isActiveUser() &&
+        incoming().id == attemptId &&
+        incoming().userId == request.auth.uid &&
+        incoming().submittedAt == request.time &&
+        incoming().gradedBy == 'client_preview';
+      allow update: if false;
+      allow delete: if isValidId(attemptId) && isAdmin();
+    }
+
+    // 12a. KONFIGURASI RAK BUKU (Admin)
+    match /shelfConfigs/{configId} {
+      allow get: if isValidId(configId);
+      allow list: if false;
+      allow create, update: if isValidId(configId) &&
+        isValidShelfConfig(incoming()) &&
+        isAdmin() &&
+        incoming().id == configId &&
+        incoming().updatedAt == request.time;
+      allow delete: if false;
+    }
+
+    // 12b. PREFERENSI RAK BUKU PRIBADI (Owner-only)
+    match /personalShelfPrefs/{userId} {
+      allow get: if isSignedIn() && isValidId(userId) && (request.auth.uid == userId || isAdmin());
+      allow list: if false;
+      allow create, update: if isSignedIn() &&
+        isValidId(userId) &&
+        isValidPersonalShelfPrefs(incoming()) &&
+        incoming().userId == userId &&
+        incoming().userId == request.auth.uid &&
+        incoming().updatedAt == request.time;
+      allow delete: if isSignedIn() && isValidId(userId) && existing().userId == request.auth.uid;
+    }
+
+    // 13a. QUEST LITERASI
+    match /quests/{questId} {
+      allow get: if isValidId(questId);
+      allow list: if true;
+      allow create: if isValidId(questId) &&
+        isValidReadingQuest(incoming()) &&
+        isAdmin() &&
+        incoming().id == questId &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isValidId(questId) &&
+        isValidReadingQuest(incoming()) &&
+        isAdmin() &&
+        incoming().id == existing().id &&
+        incoming().updatedAt == request.time;
+      allow delete: if isValidId(questId) && isAdmin();
+    }
+
+    // 13b. PESERTA QUEST (Klaim tidak dapat dibatalkan / duplikasi dicegah)
+    match /questParticipants/{partId} {
+      allow get: if isSignedIn() && isValidId(partId) && (existing().userId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (resource.data.userId == request.auth.uid || isAdmin());
+      allow create: if isSignedIn() &&
+        isValidId(partId) &&
+        isValidQuestParticipant(incoming()) &&
+        isActiveUser() &&
+        incoming().id == partId &&
+        incoming().userId == request.auth.uid &&
+        incoming().status in ['joined', 'completed'] &&
+        incoming().rewardXpClaimed == 0 &&
+        incoming().joinedAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isSignedIn() &&
+        isValidId(partId) &&
+        isValidQuestParticipant(incoming()) &&
+        incoming().id == existing().id &&
+        incoming().userId == existing().userId &&
+        incoming().questId == existing().questId &&
+        incoming().periodKey == existing().periodKey &&
+        incoming().joinedAt == existing().joinedAt &&
+        incoming().updatedAt == request.time &&
+        (
+          isAdmin() ||
+          (
+            isActiveUser() &&
+            existing().userId == request.auth.uid &&
+            existing().status != 'claimed' &&
+            incoming().progressValue >= existing().progressValue &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'status', 'progressValue', 'targetValue', 'rewardXpClaimed',
+              'completedAt', 'claimedAt', 'userName', 'updatedAt'
+            ])
+          )
+        );
+      allow delete: if isValidId(partId) && isAdmin();
+    }
+
+    // 14a. KONFIGURASI LEVEL
+    match /levelConfigs/{levelId} {
+      allow get: if isValidId(levelId);
+      allow list: if true;
+      allow create, update: if isValidId(levelId) &&
+        isValidLevelConfig(incoming()) &&
+        isAdmin() &&
+        incoming().id == levelId &&
+        incoming().updatedAt == request.time;
+      allow delete: if isValidId(levelId) && isAdmin();
+    }
+
+    // 14b. ATURAN XP
+    match /xpRules/{ruleId} {
+      allow get: if isValidId(ruleId);
+      allow list: if true;
+      allow create, update: if isValidId(ruleId) &&
+        isValidXpRuleConfig(incoming()) &&
+        isAdmin() &&
+        incoming().id == ruleId &&
+        incoming().updatedAt == request.time;
+      allow delete: if isValidId(ruleId) && isAdmin();
+    }
+
+    // 14c. TRANSAKSI XP (ID deterministik mencegah klaim ganda; tidak dapat diubah/dihapus anggota)
+    match /xpTransactions/{txId} {
+      allow get: if isSignedIn() && isValidId(txId) && (existing().userId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (resource.data.userId == request.auth.uid || isAdmin());
+      allow create: if isSignedIn() &&
+        isValidId(txId) &&
+        isValidXpTransaction(incoming()) &&
+        incoming().id == txId &&
+        incoming().createdAt == request.time &&
+        (
+          (isAdmin() && incoming().createdBy == request.auth.uid) ||
+          (
+            isActiveUser() &&
+            incoming().userId == request.auth.uid &&
+            incoming().createdBy == request.auth.uid &&
+            incoming().sourceType != 'admin_adjustment' &&
+            incoming().amount >= 1 &&
+            incoming().amount <= 5000 &&
+            txId.matches('^xp_.*$')
+          )
+        );
+      allow update: if false;
+      allow delete: if isValidId(txId) && isAdmin();
+    }
+
+    // 15a. KATALOG DEKORASI RUANG BACA
+    match /roomDecorations/{decorId} {
+      allow get: if isValidId(decorId);
+      allow list: if true;
+      allow create, update: if isValidId(decorId) &&
+        isValidRoomDecoration(incoming()) &&
+        isAdmin() &&
+        incoming().id == decorId &&
+        incoming().updatedAt == request.time;
+      allow delete: if isValidId(decorId) && isAdmin();
+    }
+
+    // 15b. TEMA RUANG BACA
+    match /roomThemes/{themeId} {
+      allow get: if isValidId(themeId);
+      allow list: if true;
+      allow create, update: if isValidId(themeId) &&
+        isValidRoomTheme(incoming()) &&
+        isAdmin() &&
+        incoming().id == themeId &&
+        incoming().updatedAt == request.time;
+      allow delete: if isValidId(themeId) && isAdmin();
+    }
+
+    // 15c. INVENTORI DEKORASI ANGGOTA
+    match /memberInventories/{invId} {
+      allow get: if isSignedIn() && isValidId(invId) && (existing().userId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (resource.data.userId == request.auth.uid || isAdmin());
+      allow create: if isSignedIn() &&
+        isValidId(invId) &&
+        isValidMemberInventory(incoming()) &&
+        incoming().id == invId &&
+        incoming().acquiredAt == request.time &&
+        (
+          isAdmin() ||
+          (
+            isActiveUser() &&
+            incoming().userId == request.auth.uid &&
+            invId == incoming().userId + '_' + incoming().decorationId
+          )
+        );
+      allow update: if false;
+      allow delete: if isValidId(invId) && isAdmin();
+    }
+
+    // 15d. MY READING ROOM (Tata letak ruang baca pribadi / publik)
+    match /memberReadingRooms/{userId} {
+      allow get: if isValidId(userId) && (
+        existing().isPublic == true ||
+        (isSignedIn() && (request.auth.uid == userId || isAdmin()))
+      );
+      allow list: if resource.data.isPublic == true ||
+        (isSignedIn() && (resource.data.userId == request.auth.uid || isAdmin()));
+      allow create, update: if isSignedIn() &&
+        isValidId(userId) &&
+        isValidMemberReadingRoom(incoming()) &&
+        isActiveUser() &&
+        incoming().userId == userId &&
+        incoming().userId == request.auth.uid &&
+        incoming().updatedAt == request.time;
+      allow delete: if isSignedIn() && isValidId(userId) && (existing().userId == request.auth.uid || isAdmin());
+    }
+
+    // AUDIT LOG AKTIVITAS ADMIN
+    match /adminActivityLogs/{logId} {
+      allow get: if isValidId(logId) && isAdmin();
+      allow list: if isAdmin();
+      allow create: if isValidId(logId) &&
+        isValidAdminActivityLog(incoming()) &&
+        isAdmin() &&
+        incoming().id == logId &&
+        incoming().actorId == request.auth.uid &&
+        incoming().createdAt == request.time;
+      allow update, delete: if false;
     }
   }
 }

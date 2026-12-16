@@ -6,6 +6,7 @@ import {
   setPersistence,
 } from 'firebase/auth';
 import { doc, getDocFromServer, getFirestore } from 'firebase/firestore';
+import { getStorage } from 'firebase/storage';
 import firebaseAppletConfig from '../firebase-applet-config.json';
 import { OperationType } from './types';
 import type { FirestoreErrorInfo } from './types';
@@ -31,6 +32,7 @@ export const db =
     ? getFirestore(app, resolvedDatabaseId)
     : getFirestore(app);
 export const auth = getAuth(app);
+export const storage = getStorage(app);
 
 // Persist authentication sessions across browser reloads and tabs
 setPersistence(auth, browserLocalPersistence).catch(() => {

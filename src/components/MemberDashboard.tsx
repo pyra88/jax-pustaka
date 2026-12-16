@@ -2,6 +2,7 @@ import { useMemo } from 'react';
 import {
   AlertTriangle,
   ArrowRight,
+  Award,
   BarChart3,
   Bell,
   BookOpen,
@@ -10,6 +11,8 @@ import {
   Heart,
   Mail,
   RotateCcw,
+  Sparkles,
+  Trophy,
   UserCircle,
 } from 'lucide-react';
 import type { User } from 'firebase/auth';
@@ -26,11 +29,25 @@ interface MemberDashboardProps {
   favoriteCount: number;
   activeReservationCount: number;
   completedReadingCount: number;
+  joinedChallengeCount?: number;
+  earnedBadgeCount?: number;
   nowMs: number;
   onOpenReader: (loan: Loan) => void;
   onReturnBook: (loan: Loan) => Promise<void>;
   onNavigate: (
-    section: 'katalog' | 'pinjaman' | 'notifikasi' | 'profil' | 'favorit' | 'reservasi' | 'statistik'
+    section:
+      | 'katalog'
+      | 'pinjaman'
+      | 'notifikasi'
+      | 'profil'
+      | 'favorit'
+      | 'reservasi'
+      | 'statistik'
+      | 'rekomendasi'
+      | 'challenge'
+      | 'badge'
+      | 'kutipan'
+      | 'buku-minggu-ini'
   ) => void;
   onResendVerification: () => Promise<void>;
 }
@@ -44,6 +61,8 @@ export function MemberDashboard({
   favoriteCount,
   activeReservationCount,
   completedReadingCount,
+  joinedChallengeCount = 0,
+  earnedBadgeCount = 0,
   nowMs,
   onOpenReader,
   onReturnBook,
@@ -221,6 +240,58 @@ export function MemberDashboard({
             </div>
           </div>
           <ArrowRight className="w-4 h-4 text-slate-400 shrink-0" />
+        </button>
+      </div>
+
+      {/* Quick Access Modules (Phase 2) */}
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+        <button
+          type="button"
+          onClick={() => onNavigate('rekomendasi')}
+          className="bg-[#EFF7FC] border border-[#CBE0EE] hover:border-[#0284C7] rounded-xl p-4 flex items-center justify-between gap-3 text-left transition-colors"
+        >
+          <div className="flex items-center gap-3">
+            <Sparkles className="w-5 h-5 text-[#0369A1] shrink-0" />
+            <div>
+              <p className="text-sm font-semibold text-[#0F2740]">Rekomendasi Buku</p>
+              <p className="text-xs text-slate-600">Sesuai minat &amp; riwayat Anda</p>
+            </div>
+          </div>
+          <ArrowRight className="w-4 h-4 text-[#0369A1] shrink-0" />
+        </button>
+
+        <button
+          type="button"
+          onClick={() => onNavigate('challenge')}
+          className="bg-[#EFF7FC] border border-[#CBE0EE] hover:border-[#0284C7] rounded-xl p-4 flex items-center justify-between gap-3 text-left transition-colors"
+        >
+          <div className="flex items-center gap-3">
+            <Trophy className="w-5 h-5 text-[#B91C1C] shrink-0" />
+            <div>
+              <p className="text-sm font-semibold text-[#0F2740]">Reading Challenge</p>
+              <p className="text-xs font-mono tabular-nums text-slate-600">
+                {joinedChallengeCount} tantangan diikuti
+              </p>
+            </div>
+          </div>
+          <ArrowRight className="w-4 h-4 text-[#0369A1] shrink-0" />
+        </button>
+
+        <button
+          type="button"
+          onClick={() => onNavigate('badge')}
+          className="bg-[#EFF7FC] border border-[#CBE0EE] hover:border-[#0284C7] rounded-xl p-4 flex items-center justify-between gap-3 text-left transition-colors"
+        >
+          <div className="flex items-center gap-3">
+            <Award className="w-5 h-5 text-amber-600 shrink-0" />
+            <div>
+              <p className="text-sm font-semibold text-[#0F2740]">Badge Collection</p>
+              <p className="text-xs font-mono tabular-nums text-slate-600">
+                {earnedBadgeCount} badge diperoleh
+              </p>
+            </div>
+          </div>
+          <ArrowRight className="w-4 h-4 text-[#0369A1] shrink-0" />
         </button>
       </div>
 

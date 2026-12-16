@@ -46,6 +46,8 @@ interface BookDetailModalProps {
   onSaveReview: (book: Book, rating: number, comment: string, isEdit: boolean) => Promise<void>;
   onDeleteReview: (review: BookReview) => Promise<void>;
   onReportReview: (review: BookReview, reason: string, details: string) => Promise<void>;
+  similarBooks?: { book: Book; reason: string }[];
+  onSelectSimilarBook?: (book: Book) => void;
 }
 
 const REPORT_REASONS = [
@@ -84,6 +86,8 @@ export function BookDetailModal({
   onSaveReview,
   onDeleteReview,
   onReportReview,
+  similarBooks = [],
+  onSelectSimilarBook,
 }: BookDetailModalProps) {
   const [favBusy, setFavBusy] = useState(false);
   const [resNote, setResNote] = useState('');
@@ -847,6 +851,37 @@ export function BookDetailModal({
               </div>
             )}
           </div>
+
+          {/* Buku Serupa (Phase 2: Rekomendasi) */}
+          {similarBooks.length > 0 && onSelectSimilarBook && (
+            <div className="border-t border-[#CBE0EE] pt-6 space-y-4">
+              <div>
+                <h3 className="text-lg font-semibold text-[#0F2740]">Buku Serupa untuk Anda</h3>
+                <p className="text-xs text-slate-600">
+                  Berdasarkan kesamaan kategori, subkategori, penulis, subjek, dan kata kunci.
+                </p>
+              </div>
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
+                {similarBooks.map(({ book: sim, reason }) => (
+                  <button
+                    key={sim.id}
+                    type="button"
+                    onClick={() => onSelectSimilarBook(sim)}
+                    className="bg-white border border-[#DCE7EE] hover:border-[#0284C7] rounded-xl overflow-hidden text-left transition-colors flex flex-col"
+                  >
+                    <div className="aspect-[3/4] bg-[#EFF7FC] border-b border-[#DCE7EE]">
+                      <BookCoverImage src={sim.coverUrl} title={sim.title} author={sim.author} />
+                    </div>
+                    <div className="p-3 space-y-1">
+                      <p className="text-[10px] font-medium text-[#0369A1] line-clamp-1">{reason}</p>
+                      <h4 className="text-xs font-semibold text-[#0F2740] line-clamp-2">{sim.title}</h4>
+                      <p className="text-[11px] text-slate-500 truncate">{sim.author}</p>
+                    </div>
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
         </div>
       </div>
     </div>

@@ -42,6 +42,7 @@ const STATUS_LABELS: Record<ReadingStatus, string> = {
   want_to_read: 'Ingin Dibaca',
   reading: 'Sedang Dibaca',
   completed: 'Selesai Dibaca',
+  paused: 'Ditunda',
 };
 
 export function ReadingStatsView({

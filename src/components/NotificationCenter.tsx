@@ -170,7 +170,11 @@ export function NotificationCenter({
                             ? 'Pengingat Admin'
                             : notif.type === 'reservation_update'
                               ? 'Pembaruan Reservasi'
-                              : 'Pengingat Jatuh Tempo'}
+                              : notif.type === 'challenge_completed'
+                                ? 'Target Challenge Tercapai'
+                                : notif.type === 'badge_earned'
+                                  ? 'Badge Baru Diperoleh'
+                                  : 'Pengingat Jatuh Tempo'}
                       </span>
                       <span aria-hidden="true" className="text-slate-300">
                         ·

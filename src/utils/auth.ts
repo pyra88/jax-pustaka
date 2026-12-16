@@ -60,13 +60,28 @@ export function mapAuthError(error: unknown): string {
 
 export const NAV_PATHS: Record<NavSection, string> = {
   katalog: '/',
+  'pencarian-lanjutan': '/pencarian-lanjutan',
   dashboard: '/dashboard',
+  rekomendasi: '/rekomendasi',
+  challenge: '/challenge',
+  badge: '/badge',
+  achievement: '/achievement',
+  kutipan: '/kutipan',
+  'buku-minggu-ini': '/buku-minggu-ini',
   favorit: '/favorit',
   reservasi: '/reservasi',
+  'rak-buku': '/rak-buku',
   statistik: '/statistik',
+  'ulasan-saya': '/ulasan-saya',
+  kuis: '/kuis',
+  quest: '/quest',
+  'level-xp': '/level-xp',
+  'reading-room': '/reading-room',
+  'explorer-3d': '/explorer-3d',
   pinjaman: '/pinjaman',
   notifikasi: '/notifikasi',
   profil: '/profil',
+  pengaturan: '/pengaturan',
   admin: '/admin',
   login: '/login',
   register: '/register',
@@ -76,17 +91,62 @@ export const NAV_PATHS: Record<NavSection, string> = {
 export function getNavFromPath(pathname: string): NavSection {
   const clean = pathname.replace(/\/+$/, '') || '/';
   switch (clean) {
+    case '/pencarian-lanjutan':
+    case '/search':
+      return 'pencarian-lanjutan';
     case '/dashboard':
       return 'dashboard';
+    case '/rekomendasi':
+    case '/recommendations':
+      return 'rekomendasi';
+    case '/challenge':
+    case '/challenges':
+    case '/reading-challenge':
+      return 'challenge';
+    case '/badge':
+    case '/badges':
+      return 'badge';
+    case '/achievement':
+    case '/achievements':
+      return 'achievement';
+    case '/kutipan':
+    case '/quotes':
+      return 'kutipan';
+    case '/buku-minggu-ini':
+    case '/book-of-the-week':
+      return 'buku-minggu-ini';
     case '/favorit':
     case '/favorites':
       return 'favorit';
     case '/reservasi':
     case '/reservations':
       return 'reservasi';
+    case '/rak-buku':
+    case '/bookshelf':
+      return 'rak-buku';
     case '/statistik':
     case '/stats':
       return 'statistik';
+    case '/ulasan-saya':
+    case '/reviews':
+      return 'ulasan-saya';
+    case '/kuis':
+    case '/quiz':
+    case '/quizzes':
+      return 'kuis';
+    case '/quest':
+    case '/quests':
+      return 'quest';
+    case '/level-xp':
+    case '/xp':
+    case '/level':
+      return 'level-xp';
+    case '/reading-room':
+    case '/my-reading-room':
+      return 'reading-room';
+    case '/explorer-3d':
+    case '/3d-explorer':
+      return 'explorer-3d';
     case '/pinjaman':
     case '/loans':
       return 'pinjaman';
@@ -96,6 +156,9 @@ export function getNavFromPath(pathname: string): NavSection {
     case '/profil':
     case '/profile':
       return 'profil';
+    case '/pengaturan':
+    case '/settings':
+      return 'pengaturan';
     case '/admin':
       return 'admin';
     case '/admin/login':

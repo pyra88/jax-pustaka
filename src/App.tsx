@@ -39,23 +39,45 @@ import {
   Clock,
   Heart,
   LogIn,
-  LogOut,
+  Menu,
+  MessageSquare,
   RotateCcw,
+  Search,
+  Sparkles,
   Star,
+  UserCircle,
   X,
+  Zap,
 } from 'lucide-react';
 import { AdminDashboard } from './components/AdminDashboard';
 import { AdvancedSearchPanel } from './components/AdvancedSearchPanel';
+import {
+  AppSidebar,
+  buildAdminMenuGroups,
+  buildMemberMenuGroups,
+  TatangLibLogo,
+} from './components/AppSidebar';
 import { AuthView, type AuthMode } from './components/AuthView';
+import { BadgesView } from './components/BadgesView';
 import { BookCoverImage } from './components/BookCoverImage';
 import { BookDetailModal } from './components/BookDetailModal';
+import { BookOfTheWeekBanner, BookOfTheWeekView } from './components/BookOfTheWeekView';
 import { BorrowModal } from './components/BorrowModal';
+import { ChallengesView } from './components/ChallengesView';
 import { FavoritesView } from './components/FavoritesView';
+import { LevelXpView } from './components/LevelXpView';
+import { LibraryExplorer3DView } from './components/LibraryExplorer3DView';
 import { MemberDashboard } from './components/MemberDashboard';
+import { MyReadingRoomView } from './components/MyReadingRoomView';
 import { NotificationCenter } from './components/NotificationCenter';
 import { PdfReaderModal } from './components/PdfReaderModal';
+import { PersonalBookshelfView } from './components/PersonalBookshelfView';
 import { ProfileView } from './components/ProfileView';
+import { QuestView } from './components/QuestView';
+import { QuoteOfTheDayCard, QuotesView } from './components/QuotesView';
+import { QuizView } from './components/QuizView';
 import { ReadingStatsView } from './components/ReadingStatsView';
+import { RecommendationsView } from './components/RecommendationsView';
 import { ReservationsView } from './components/ReservationsView';
 import {
   ADMIN_EMAIL,
@@ -71,30 +93,80 @@ import {
   HERO_LIBRARY_IMAGE,
   SEED_BOOKS,
 } from './seedBooks';
+import {
+  buildDefaultBookOfWeek,
+  buildDefaultChallenges,
+  DEFAULT_BADGES,
+  DEFAULT_QUOTES,
+} from './seedPhaseTwo';
+import {
+  buildDefaultQuests,
+  DEFAULT_LEVEL_CONFIGS,
+  DEFAULT_QUIZ_ANSWER_KEYS,
+  DEFAULT_QUIZZES,
+  DEFAULT_ROOM_DECORATIONS,
+  DEFAULT_ROOM_THEMES,
+  DEFAULT_SHELF_CONFIG,
+  DEFAULT_XP_RULES,
+} from './seedPhaseThree';
 import { OperationType } from './types';
 import type {
   AccountStatus,
+  AdminActivityLog,
+  AdminTab,
   AdvancedSearchFilters,
+  BadgeDefinition,
   Book,
+  BookOfTheWeek,
+  BookOfWeekChangeEntry,
+  BookRecommendation,
   BookReservation,
   BookReview,
   CategoryConfig,
+  ChallengeParticipant,
+  DailyQuote,
   FavoriteItem,
+  LevelConfig,
   LibraryNotification,
+  LiteracyQuiz,
   Loan,
+  MemberInventoryItem,
+  MemberReadingRoom,
   NavSection,
+  PersonalShelfPrefs,
+  PlacedDecoration,
+  QuestParticipant,
+  QuizAnswerEntry,
+  QuizAnswerKeyDoc,
+  QuizAttempt,
+  QuoteLike,
+  ReadingChallenge,
   ReadingListEntry,
   ReadingLog,
+  ReadingQuest,
   ReadingStatus,
+  RecommendationEvent,
+  RecommendationEventSource,
+  RecommendationGroupType,
+  RecommendationPref,
   ReportStatus,
   ReservationStatus,
   ReviewModerationStatus,
   ReviewReport,
+  RoomDecorationItem,
+  RoomTheme,
   SearchAnalytic,
   SearchHistoryEntry,
   SearchSettings,
+  ShelfConfig,
+  ShelfTheme,
+  ShelfViewMode,
+  UserBadge,
   UserProfile,
   UserRole,
+  XpRuleConfig,
+  XpSourceType,
+  XpTransaction,
 } from './types';
 import {
   getNavFromPath,
@@ -115,7 +187,49 @@ import {
   hitungDetailTenggat,
   toMillis,
 } from './utils/formatters';
-import { RESERVATION_STATUS_META } from './utils/readingStats';
+import {
+  computeBadgeProgress,
+  computeChallengeProgress,
+  computeSimilarBooks,
+  normalizeSlug,
+  pickCurrentBookOfWeek,
+  pickDailyQuoteWithMeta,
+  type BadgeProgressContext,
+} from './utils/phaseTwo';
+import {
+  buildDeterministicXpId,
+  computeLevelInfo,
+  computeQuestProgress,
+  getQuestPeriodKey,
+  getQuestStatus,
+  gradeQuizLocally,
+  type QuestProgressContext,
+} from './utils/phaseThree';
+import { RESERVATION_STATUS_META, todayIsoDate } from './utils/readingStats';
+
+function stripUndefined<T extends Record<string, unknown>>(obj: T): Record<string, unknown> {
+  const out: Record<string, unknown> = {};
+  Object.entries(obj).forEach(([k, v]) => {
+    if (v !== undefined) out[k] = v;
+  });
+  return out;
+}
+
+const EXPLORABLE_AREAS = new Set<NavSection>([
+  'katalog',
+  'dashboard',
+  'favorit',
+  'reservasi',
+  'statistik',
+  'rekomendasi',
+  'challenge',
+  'badge',
+  'kutipan',
+  'buku-minggu-ini',
+  'pinjaman',
+  'notifikasi',
+  'profil',
+]);
 
 interface ServerAuthMe {
   uid: string;
@@ -155,6 +269,56 @@ export default function App() {
   const [readingLogs, setReadingLogs] = useState<ReadingLog[]>([]);
   const [statsLoaded, setStatsLoaded] = useState(false);
 
+  // Phase 2 State (raw Firestore docs + loaded flags)
+  const [recommendations, setRecommendations] = useState<BookRecommendation[]>([]);
+  const [recommendationPref, setRecommendationPref] = useState<RecommendationPref | null>(null);
+  const [recEvents, setRecEvents] = useState<RecommendationEvent[]>([]);
+  const [rawChallenges, setRawChallenges] = useState<ReadingChallenge[]>([]);
+  const [challengesLoaded, setChallengesLoaded] = useState(false);
+  const [challengeParticipants, setChallengeParticipants] = useState<ChallengeParticipant[]>([]);
+  const [rawBadges, setRawBadges] = useState<BadgeDefinition[]>([]);
+  const [badgesLoaded, setBadgesLoaded] = useState(false);
+  const [userBadges, setUserBadges] = useState<UserBadge[]>([]);
+  const [rawQuotes, setRawQuotes] = useState<DailyQuote[]>([]);
+  const [quotesLoaded, setQuotesLoaded] = useState(false);
+  const [quoteLikes, setQuoteLikes] = useState<QuoteLike[]>([]);
+  const [rawBookOfWeeks, setRawBookOfWeeks] = useState<BookOfTheWeek[]>([]);
+  const [bookOfWeeksLoaded, setBookOfWeeksLoaded] = useState(false);
+
+  // Phase 3 State + Shared Sidebar State
+  const [rawQuizzes, setRawQuizzes] = useState<LiteracyQuiz[]>([]);
+  const [quizAttempts, setQuizAttempts] = useState<QuizAttempt[]>([]);
+  const [rawQuests, setRawQuests] = useState<ReadingQuest[]>([]);
+  const [questParticipants, setQuestParticipants] = useState<QuestParticipant[]>([]);
+  const [rawLevels, setRawLevels] = useState<LevelConfig[]>([]);
+  const [rawXpRules, setRawXpRules] = useState<XpRuleConfig[]>([]);
+  const [xpTransactions, setXpTransactions] = useState<XpTransaction[]>([]);
+  const [rawDecorations, setRawDecorations] = useState<RoomDecorationItem[]>([]);
+  const [rawRoomThemes, setRawRoomThemes] = useState<RoomTheme[]>([]);
+  const [memberInventory, setMemberInventory] = useState<MemberInventoryItem[]>([]);
+  const [memberRooms, setMemberRooms] = useState<MemberReadingRoom[]>([]);
+  const [shelfConfig, setShelfConfig] = useState<ShelfConfig>({ ...DEFAULT_SHELF_CONFIG });
+  const [shelfPrefs, setShelfPrefs] = useState<PersonalShelfPrefs | null>(null);
+  const [activityLogs, setActivityLogs] = useState<AdminActivityLog[]>([]);
+  const [explored3d, setExplored3d] = useState<boolean>(() => {
+    try {
+      return localStorage.getItem('tatanglib_explored_3d') === '1';
+    } catch {
+      return false;
+    }
+  });
+  const [levelUpNotice, setLevelUpNotice] = useState<{
+    fromLevel: number;
+    toLevel: number;
+    levelName: string;
+    rewardLabel?: string;
+  } | null>(null);
+
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [sidebarLabelHint, setSidebarLabelHint] = useState<string | undefined>(undefined);
+  const [adminTab, setAdminTab] = useState<AdminTab>('aktivitas');
+
   const [activeNav, setActiveNav] = useState<NavSection>(() =>
     typeof window !== 'undefined' ? getNavFromPath(window.location.pathname) : 'katalog'
   );
@@ -180,6 +344,11 @@ export default function App() {
   const processingNotifsRef = useRef<Set<string>>(new Set());
   const pendingAdminLoginRef = useRef(false);
   const seededOnceRef = useRef(false);
+  const seededPhaseTwoRef = useRef(false);
+  const viewedBowSessionRef = useRef<Set<string>>(new Set());
+  const awardedBadgeKeysRef = useRef<Set<string>>(new Set());
+  const syncedChallengeKeysRef = useRef<Set<string>>(new Set());
+  const visitedAreaWriteRef = useRef<Set<string>>(new Set());
 
   const navigate = useCallback((section: NavSection, options?: { replace?: boolean }) => {
     setActiveNav(section);
@@ -313,6 +482,11 @@ export default function App() {
         setReadingList([]);
         setReadingLogs([]);
         setStatsLoaded(false);
+        setRecommendationPref(null);
+        setRecEvents([]);
+        setChallengeParticipants([]);
+        setUserBadges([]);
+        setQuoteLikes([]);
         setAuthReady(true);
         return;
       }
@@ -575,6 +749,65 @@ export default function App() {
       () => {}
     );
 
+    // Phase 2 Authenticated Subscriptions
+    const unsubRecPref = onSnapshot(
+      doc(db, 'recommendationPrefs', firebaseUser.uid),
+      (snapshot) => {
+        setRecommendationPref(snapshot.exists() ? (snapshot.data() as RecommendationPref) : null);
+      },
+      () => {}
+    );
+
+    const chalPartQuery = isAdmin
+      ? query(collection(db, 'challengeParticipants'), limit(400))
+      : query(
+          collection(db, 'challengeParticipants'),
+          where('userId', '==', firebaseUser.uid),
+          limit(100)
+        );
+    const unsubChalParts = onSnapshot(
+      chalPartQuery,
+      (snapshot) => {
+        setChallengeParticipants(snapshot.docs.map((d) => d.data() as ChallengeParticipant));
+      },
+      () => {}
+    );
+
+    const userBadgeQuery = isAdmin
+      ? query(collection(db, 'userBadges'), limit(400))
+      : query(collection(db, 'userBadges'), where('userId', '==', firebaseUser.uid), limit(150));
+    const unsubUserBadges = onSnapshot(
+      userBadgeQuery,
+      (snapshot) => {
+        setUserBadges(snapshot.docs.map((d) => d.data() as UserBadge));
+      },
+      () => {}
+    );
+
+    const quoteLikesQuery = isAdmin
+      ? query(collection(db, 'quoteLikes'), limit(400))
+      : query(collection(db, 'quoteLikes'), where('userId', '==', firebaseUser.uid), limit(200));
+    const unsubQuoteLikes = onSnapshot(
+      quoteLikesQuery,
+      (snapshot) => {
+        setQuoteLikes(snapshot.docs.map((d) => d.data() as QuoteLike));
+      },
+      () => {}
+    );
+
+    let unsubRecEvents: (() => void) | undefined;
+    if (isAdmin) {
+      unsubRecEvents = onSnapshot(
+        query(collection(db, 'recommendationEvents'), limit(300)),
+        (snapshot) => {
+          setRecEvents(snapshot.docs.map((d) => d.data() as RecommendationEvent));
+        },
+        () => {}
+      );
+    } else {
+      setRecEvents([]);
+    }
+
     return () => {
       unsubLoans();
       unsubNotifs();
@@ -585,13 +818,113 @@ export default function App() {
       unsubSearchHistory();
       unsubReadingList();
       unsubReadingLogs();
+      unsubRecPref();
+      unsubChalParts();
+      unsubUserBadges();
+      unsubQuoteLikes();
       if (unsubMembers) unsubMembers();
       if (unsubSearchAnalytics) unsubSearchAnalytics();
       if (unsubAdminReviews) unsubAdminReviews();
+      if (unsubRecEvents) unsubRecEvents();
     };
   }, [authReady, firebaseUser, isAdmin]);
 
-  // 4b. Public subscriptions for approved reviews, categories, and search settings
+  // 4c. Phase 3 User & Admin Subscriptions
+  useEffect(() => {
+    if (!authReady || !firebaseUser) {
+      setQuizAttempts([]);
+      setQuestParticipants([]);
+      setXpTransactions([]);
+      setMemberInventory([]);
+      setMemberRooms([]);
+      setShelfPrefs(null);
+      setActivityLogs([]);
+      return;
+    }
+
+    const qAttempts = isAdmin
+      ? query(collection(db, 'quizAttempts'), limit(400))
+      : query(collection(db, 'quizAttempts'), where('userId', '==', firebaseUser.uid), limit(150));
+    const unsubAttempts = onSnapshot(
+      qAttempts,
+      (snap) => {
+        const items = snap.docs.map((d) => d.data() as QuizAttempt);
+        items.sort((a, b) => toMillis(b.submittedAt) - toMillis(a.submittedAt));
+        setQuizAttempts(items);
+      },
+      () => {}
+    );
+
+    const qQuestParts = isAdmin
+      ? query(collection(db, 'questParticipants'), limit(400))
+      : query(collection(db, 'questParticipants'), where('userId', '==', firebaseUser.uid), limit(150));
+    const unsubQuestParts = onSnapshot(
+      qQuestParts,
+      (snap) => setQuestParticipants(snap.docs.map((d) => d.data() as QuestParticipant)),
+      () => {}
+    );
+
+    const qXp = isAdmin
+      ? query(collection(db, 'xpTransactions'), limit(500))
+      : query(collection(db, 'xpTransactions'), where('userId', '==', firebaseUser.uid), limit(200));
+    const unsubXp = onSnapshot(
+      qXp,
+      (snap) => {
+        const items = snap.docs.map((d) => d.data() as XpTransaction);
+        items.sort((a, b) => toMillis(b.createdAt) - toMillis(a.createdAt));
+        setXpTransactions(items);
+      },
+      () => {}
+    );
+
+    const unsubInv = onSnapshot(
+      query(collection(db, 'memberInventories'), where('userId', '==', firebaseUser.uid), limit(100)),
+      (snap) => setMemberInventory(snap.docs.map((d) => d.data() as MemberInventoryItem)),
+      () => {}
+    );
+
+    const qRooms = isAdmin
+      ? query(collection(db, 'memberReadingRooms'), limit(200))
+      : query(collection(db, 'memberReadingRooms'), where('userId', '==', firebaseUser.uid), limit(5));
+    const unsubRooms = onSnapshot(
+      qRooms,
+      (snap) => setMemberRooms(snap.docs.map((d) => d.data() as MemberReadingRoom)),
+      () => {}
+    );
+
+    const unsubShelfPrefs = onSnapshot(
+      doc(db, 'personalShelfPrefs', firebaseUser.uid),
+      (snap) => {
+        if (snap.exists()) setShelfPrefs(snap.data() as PersonalShelfPrefs);
+        else setShelfPrefs(null);
+      },
+      () => {}
+    );
+
+    const unsubLogs = isAdmin
+      ? onSnapshot(
+          query(collection(db, 'adminActivityLogs'), limit(150)),
+          (snap) => {
+            const items = snap.docs.map((d) => d.data() as AdminActivityLog);
+            items.sort((a, b) => toMillis(b.createdAt) - toMillis(a.createdAt));
+            setActivityLogs(items);
+          },
+          () => {}
+        )
+      : undefined;
+
+    return () => {
+      unsubAttempts();
+      unsubQuestParts();
+      unsubXp();
+      unsubInv();
+      unsubRooms();
+      unsubShelfPrefs();
+      if (unsubLogs) unsubLogs();
+    };
+  }, [authReady, firebaseUser, isAdmin]);
+
+  // 4b. Public subscriptions for approved reviews, categories, search settings, and Phase 2 public data
   useEffect(() => {
     const unsubPubReviews = onSnapshot(
       query(
@@ -629,10 +962,105 @@ export default function App() {
       () => {}
     );
 
+    const unsubRecs = onSnapshot(
+      query(collection(db, 'recommendations'), limit(100)),
+      (snapshot) => {
+        setRecommendations(snapshot.docs.map((d) => d.data() as BookRecommendation));
+      },
+      () => {}
+    );
+
+    const unsubChals = onSnapshot(
+      query(collection(db, 'challenges'), limit(100)),
+      (snapshot) => {
+        setRawChallenges(snapshot.docs.map((d) => d.data() as ReadingChallenge));
+        setChallengesLoaded(true);
+      },
+      () => setChallengesLoaded(true)
+    );
+
+    const unsubBadges = onSnapshot(
+      query(collection(db, 'badges'), limit(100)),
+      (snapshot) => {
+        setRawBadges(snapshot.docs.map((d) => d.data() as BadgeDefinition));
+        setBadgesLoaded(true);
+      },
+      () => setBadgesLoaded(true)
+    );
+
+    const unsubQuotes = onSnapshot(
+      query(collection(db, 'quotes'), limit(100)),
+      (snapshot) => {
+        setRawQuotes(snapshot.docs.map((d) => d.data() as DailyQuote));
+        setQuotesLoaded(true);
+      },
+      () => setQuotesLoaded(true)
+    );
+
+    const unsubBow = onSnapshot(
+      query(collection(db, 'bookOfWeeks'), limit(50)),
+      (snapshot) => {
+        setRawBookOfWeeks(snapshot.docs.map((d) => d.data() as BookOfTheWeek));
+        setBookOfWeeksLoaded(true);
+      },
+      () => setBookOfWeeksLoaded(true)
+    );
+
+    // Phase 3 Public Collections
+    const unsubQuizzes = onSnapshot(
+      query(collection(db, 'quizzes'), limit(100)),
+      (s) => setRawQuizzes(s.docs.map((d) => d.data() as LiteracyQuiz)),
+      () => {}
+    );
+    const unsubQuests = onSnapshot(
+      query(collection(db, 'quests'), limit(100)),
+      (s) => setRawQuests(s.docs.map((d) => d.data() as ReadingQuest)),
+      () => {}
+    );
+    const unsubLevels = onSnapshot(
+      query(collection(db, 'levelConfigs'), limit(40)),
+      (s) => setRawLevels(s.docs.map((d) => d.data() as LevelConfig)),
+      () => {}
+    );
+    const unsubXpRules = onSnapshot(
+      query(collection(db, 'xpRules'), limit(30)),
+      (s) => setRawXpRules(s.docs.map((d) => d.data() as XpRuleConfig)),
+      () => {}
+    );
+    const unsubDecos = onSnapshot(
+      query(collection(db, 'roomDecorations'), limit(100)),
+      (s) => setRawDecorations(s.docs.map((d) => d.data() as RoomDecorationItem)),
+      () => {}
+    );
+    const unsubThemes = onSnapshot(
+      query(collection(db, 'roomThemes'), limit(30)),
+      (s) => setRawRoomThemes(s.docs.map((d) => d.data() as RoomTheme)),
+      () => {}
+    );
+    const unsubShelfCfg = onSnapshot(
+      doc(db, 'shelfConfigs', 'default'),
+      (s) => {
+        if (s.exists()) setShelfConfig(s.data() as ShelfConfig);
+      },
+      () => {}
+    );
+
     return () => {
       unsubPubReviews();
       unsubCategories();
       unsubSettings();
+      unsubRecs();
+      unsubChals();
+      unsubBadges();
+      unsubQuotes();
+      unsubBow();
+      unsubQuizzes();
+      unsubQuests();
+      unsubLevels();
+      unsubXpRules();
+      unsubDecos();
+      unsubThemes();
+      unsubShelfCfg();
     };
   }, []);
 
@@ -1029,6 +1457,11 @@ export default function App() {
     setSearchAnalytics([]);
     setReadingList([]);
     setReadingLogs([]);
+    setRecommendationPref(null);
+    setRecEvents([]);
+    setChallengeParticipants([]);
+    setUserBadges([]);
+    setQuoteLikes([]);
     setDetailBookId(null);
     setReaderLoan(null);
     setBorrowTarget(null);
@@ -1847,6 +2280,498 @@ export default function App() {
     });
   };
 
+  /* =====================================================================
+   * PHASE 3 HANDLERS (Quiz, Bookshelf, Quest, Level & XP, Room, Logs)
+   * ===================================================================== */
+  const quizzes = useMemo(
+    () => (rawQuizzes.length > 0 ? rawQuizzes : (DEFAULT_QUIZZES as LiteracyQuiz[])),
+    [rawQuizzes]
+  );
+  const quests = useMemo(
+    () => (rawQuests.length > 0 ? rawQuests : (buildDefaultQuests() as ReadingQuest[])),
+    [rawQuests]
+  );
+  const levels = useMemo(
+    () => (rawLevels.length > 0 ? rawLevels : (DEFAULT_LEVEL_CONFIGS as LevelConfig[])),
+    [rawLevels]
+  );
+  const xpRules = useMemo(
+    () => (rawXpRules.length > 0 ? rawXpRules : (DEFAULT_XP_RULES as XpRuleConfig[])),
+    [rawXpRules]
+  );
+  const roomDecorations = useMemo(
+    () =>
+      rawDecorations.length > 0 ? rawDecorations : (DEFAULT_ROOM_DECORATIONS as RoomDecorationItem[]),
+    [rawDecorations]
+  );
+  const roomThemes = useMemo(
+    () => (rawRoomThemes.length > 0 ? rawRoomThemes : (DEFAULT_ROOM_THEMES as RoomTheme[])),
+    [rawRoomThemes]
+  );
+
+  const myQuizAttempts = useMemo(
+    () => (firebaseUser ? quizAttempts.filter((a) => a.userId === firebaseUser.uid) : []),
+    [quizAttempts, firebaseUser]
+  );
+  const myQuestParticipants = useMemo(
+    () => (firebaseUser ? questParticipants.filter((p) => p.userId === firebaseUser.uid) : []),
+    [questParticipants, firebaseUser]
+  );
+  const myXpTransactions = useMemo(
+    () => (firebaseUser ? xpTransactions.filter((t) => t.userId === firebaseUser.uid) : []),
+    [xpTransactions, firebaseUser]
+  );
+  const myTotalXp = useMemo(
+    () => Math.max(0, myXpTransactions.reduce((sum, tx) => sum + (tx.amount || 0), 0)),
+    [myXpTransactions]
+  );
+  const myLevelInfo = useMemo(() => computeLevelInfo(myTotalXp, levels), [myTotalXp, levels]);
+  const myRoom = useMemo(
+    () => (firebaseUser ? memberRooms.find((r) => r.userId === firebaseUser.uid) || null : null),
+    [memberRooms, firebaseUser]
+  );
+
+  const logAdminActivity = async (
+    action: string,
+    targetType: string,
+    targetId: string,
+    summary: string,
+    reason?: string
+  ) => {
+    if (!firebaseUser) return;
+    const id = `log_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 5)}`;
+    await setDoc(
+      doc(db, 'adminActivityLogs', id),
+      stripUndefined({
+        id,
+        actorId: firebaseUser.uid,
+        actorName: (profile?.displayName || firebaseUser.displayName || firebaseUser.email || 'Admin').slice(0, 120),
+        action,
+        targetType,
+        targetId,
+        summary: summary.slice(0, 300),
+        reason: reason?.slice(0, 300),
+        createdAt: serverTimestamp(),
+      })
+    ).catch(() => {});
+  };
+
+  const awardXpOnce = async (
+    sourceType: XpSourceType,
+    refId: string,
+    customAmount?: number,
+    customReason?: string
+  ): Promise<number> => {
+    if (!firebaseUser || isSuspended) return 0;
+    const rule = xpRules.find((r) => r.sourceType === sourceType);
+    if (rule && !rule.isActive) return 0;
+    const amount = Math.max(0, Math.round(customAmount ?? rule?.points ?? 0));
+    if (amount <= 0) return 0;
+
+    const txId = buildDeterministicXpId(sourceType, firebaseUser.uid, refId);
+    const txRef = doc(db, 'xpTransactions', txId);
+    const snap = await getDoc(txRef);
+    if (snap.exists()) return 0;
+
+    const prevLvl = myLevelInfo.currentLevel.level;
+    await setDoc(txRef, {
+      id: txId,
+      userId: firebaseUser.uid,
+      userName: (profile?.displayName || firebaseUser.displayName || 'Anggota').slice(0, 120),
+      sourceType,
+      refId: refId.slice(0, 120),
+      amount,
+      reason: (customReason || rule?.label || sourceType).slice(0, 200),
+      createdBy: firebaseUser.uid,
+      createdAt: serverTimestamp(),
+    });
+
+    const nextInfo = computeLevelInfo(myTotalXp + amount, levels);
+    if (nextInfo.currentLevel.level > prevLvl) {
+      setLevelUpNotice({
+        fromLevel: prevLvl,
+        toLevel: nextInfo.currentLevel.level,
+        levelName: nextInfo.currentLevel.name,
+        rewardLabel: nextInfo.currentLevel.rewardLabel,
+      });
+    }
+    return amount;
+  };
+
+  // 11. Quiz Handlers
+  const handleSubmitQuiz = async (
+    quiz: LiteracyQuiz,
+    answers: Record<string, string>,
+    durationSeconds: number
+  ): Promise<QuizAttempt> => {
+    if (!firebaseUser) throw new Error('Silakan masuk terlebih dahulu.');
+
+    // Attempt server-side grading via /api/quizzes/submit first
+    try {
+      const token = await firebaseUser.getIdToken();
+      const resp = await fetch('/api/quizzes/submit', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({ quizId: quiz.id, answers, durationSeconds }),
+      });
+      if (resp.ok) {
+        const json = (await resp.json()) as { serverGraded?: boolean; attempt?: QuizAttempt };
+        if (json.serverGraded && json.attempt) {
+          return json.attempt;
+        }
+      }
+    } catch {
+      // Fallback to client preview grading below
+    }
+
+    // Preview fallback when backend has no FIREBASE_SERVICE_ACCOUNT_KEY
+    let answerEntries: QuizAnswerEntry[] = [];
+    const defaultKey = DEFAULT_QUIZ_ANSWER_KEYS[quiz.id];
+    try {
+      const keySnap = await getDoc(doc(db, 'quizAnswerKeys', quiz.id));
+      if (keySnap.exists()) {
+        answerEntries = (keySnap.data() as QuizAnswerKeyDoc).answers || [];
+      } else if (defaultKey) {
+        answerEntries = defaultKey.answers;
+      }
+    } catch {
+      if (defaultKey) answerEntries = defaultKey.answers;
+    }
+
+    const graded = gradeQuizLocally(quiz.questions, answerEntries, answers);
+    const passed = graded.scorePercent >= (quiz.passingPercent || 60);
+    const xpAwarded = passed
+      ? await awardXpOnce('quiz_completed', quiz.id, quiz.rewardXp, `Lulus Kuis: ${quiz.title}`)
+      : 0;
+
+    const attemptId = `qa_${firebaseUser.uid}_${quiz.id}_${Date.now().toString(36)}`.slice(0, 128);
+    const attempt: QuizAttempt = {
+      id: attemptId,
+      quizId: quiz.id,
+      quizTitle: quiz.title,
+      bookId: quiz.bookId,
+      bookTitle: quiz.bookTitle,
+      userId: firebaseUser.uid,
+      userName: (profile?.displayName || firebaseUser.displayName || 'Anggota').slice(0, 120),
+      answers,
+      results: graded.results,
+      correctCount: graded.correctCount,
+      totalQuestions: graded.totalQuestions,
+      scorePercent: graded.scorePercent,
+      passed,
+      xpAwarded,
+      gradedBy: 'client_preview',
+      durationSeconds,
+    };
+
+    await setDoc(doc(db, 'quizAttempts', attemptId), {
+      ...attempt,
+      submittedAt: serverTimestamp(),
+    });
+    return attempt;
+  };
+
+  const handleSaveQuiz = async (
+    quiz: Omit<LiteracyQuiz, 'createdBy' | 'createdAt' | 'updatedAt'>,
+    answers: QuizAnswerEntry[]
+  ) => {
+    if (!firebaseUser) return;
+    const ref = doc(db, 'quizzes', quiz.id);
+    const snap = await getDoc(ref);
+    const batch = writeBatch(db);
+    if (snap.exists()) {
+      batch.update(ref, { ...stripUndefined(quiz as unknown as Record<string, unknown>), updatedAt: serverTimestamp() });
+    } else {
+      batch.set(ref, {
+        ...stripUndefined(quiz as unknown as Record<string, unknown>),
+        createdBy: firebaseUser.uid,
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      });
+    }
+    batch.set(doc(db, 'quizAnswerKeys', quiz.id), {
+      quizId: quiz.id,
+      answers,
+      updatedBy: firebaseUser.uid,
+      updatedAt: serverTimestamp(),
+    });
+    await batch.commit();
+    await logAdminActivity('save_quiz', 'quiz', quiz.id, `Menyimpan kuis "${quiz.title}"`);
+  };
+
+  const handleDeleteQuiz = async (id: string) => {
+    await deleteDoc(doc(db, 'quizzes', id));
+    await deleteDoc(doc(db, 'quizAnswerKeys', id)).catch(() => {});
+  };
+
+  const handleToggleQuiz = async (quiz: LiteracyQuiz) => {
+    await updateDoc(doc(db, 'quizzes', quiz.id), {
+      isActive: !quiz.isActive,
+      updatedAt: serverTimestamp(),
+    });
+  };
+
+  const handleSeedDefaultQuizzes = async () => {
+    if (!firebaseUser) return;
+    for (const q of DEFAULT_QUIZZES) {
+      const k = DEFAULT_QUIZ_ANSWER_KEYS[q.id];
+      await handleSaveQuiz(q, k ? k.answers : []);
+    }
+    setBannerMessage({ type: 'success', text: '3 kuis literasi awal berhasil dimuat.' });
+  };
+
+  // 12. Personal Bookshelf Handlers
+  const handleUpdateShelfEntry = async (
+    book: Book,
+    patch: { status: ReadingStatus; pagesRead?: number; shelfNote?: string }
+  ) => {
+    if (!firebaseUser) return;
+    await ensureBookInFirestore(book);
+    const entryId = `${firebaseUser.uid}_${book.id}`;
+    const ref = doc(db, 'readingList', entryId);
+    const existingEntry = myReadingList.find((e) => e.id === entryId);
+    const maxPages = Math.max(1, book.pageCount || 100);
+    const pages =
+      patch.status === 'completed'
+        ? maxPages
+        : Math.min(maxPages, Math.max(0, Math.round(patch.pagesRead ?? existingEntry?.pagesRead ?? 0)));
+    const today = todayIsoDate();
+
+    const base = stripUndefined({
+      status: patch.status,
+      pagesRead: pages,
+      totalPages: maxPages,
+      bookTitle: book.title.slice(0, 200),
+      bookAuthor: book.author.slice(0, 120),
+      bookCategory: book.category.slice(0, 80),
+      shelfNote: patch.shelfNote !== undefined ? patch.shelfNote.slice(0, 400) : existingEntry?.shelfNote,
+      startedAtIso: existingEntry?.startedAtIso || (patch.status === 'reading' ? today : undefined),
+      completedAtIso: patch.status === 'completed' ? existingEntry?.completedAtIso || today : existingEntry?.completedAtIso,
+      updatedAt: serverTimestamp(),
+    });
+
+    if (existingEntry) {
+      await updateDoc(ref, {
+        ...base,
+        ...(patch.status === 'completed' ? { completedAt: serverTimestamp() } : {}),
+      });
+    } else {
+      await setDoc(ref, {
+        ...base,
+        id: entryId,
+        userId: firebaseUser.uid,
+        bookId: book.id,
+        minutesSpent: 0,
+        addedAtIso: today,
+        createdAt: serverTimestamp(),
+        ...(patch.status === 'completed' ? { completedAt: serverTimestamp() } : {}),
+      });
+    }
+
+    if (patch.status === 'completed' && existingEntry?.status !== 'completed') {
+      await awardXpOnce('book_completed', book.id, undefined, `Menyelesaikan buku: ${book.title}`);
+    }
+  };
+
+  const handleRemoveShelfEntry = async (entryId: string) => {
+    await deleteDoc(doc(db, 'readingList', entryId));
+  };
+
+  const handleSaveShelfPrefs = async (next: {
+    theme: ShelfTheme;
+    viewMode: ShelfViewMode;
+    sortBy: 'recent' | 'title' | 'progress' | 'category';
+  }) => {
+    if (!firebaseUser) return;
+    await setDoc(doc(db, 'personalShelfPrefs', firebaseUser.uid), {
+      userId: firebaseUser.uid,
+      ...next,
+      updatedAt: serverTimestamp(),
+    });
+  };
+
+  const handleSaveShelfConfig = async (cfg: Omit<ShelfConfig, 'updatedAt'>) => {
+    await setDoc(doc(db, 'shelfConfigs', 'default'), {
+      ...cfg,
+      id: 'default',
+      updatedAt: serverTimestamp(),
+    });
+  };
+
+  // 13. Quest Handlers
+  const handleJoinQuest = async (quest: ReadingQuest) => {
+    if (!firebaseUser || isSuspended) return;
+    const periodKey = getQuestPeriodKey(quest, todayIsoDate());
+    const id = `qp_${firebaseUser.uid}_${quest.id}_${periodKey}`.replace(/[^a-zA-Z0-9_-]/g, '_').slice(0, 128);
+    const prog = computeQuestProgress(quest, questProgressCtx);
+    await setDoc(doc(db, 'questParticipants', id), {
+      id,
+      questId: quest.id,
+      userId: firebaseUser.uid,
+      userName: (profile?.displayName || firebaseUser.displayName || 'Anggota').slice(0, 120),
+      periodKey,
+      status: prog >= quest.targetValue ? 'completed' : 'joined',
+      progressValue: prog,
+      targetValue: quest.targetValue,
+      rewardXpClaimed: 0,
+      joinedAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    });
+    setBannerMessage({ type: 'success', text: `Anda bergabung dalam quest "${quest.title}".` });
+  };
+
+  const handleClaimQuest = async (quest: ReadingQuest, participant: QuestParticipant) => {
+    if (!firebaseUser || isSuspended || participant.status === 'claimed') return;
+    const batch = writeBatch(db);
+    batch.update(doc(db, 'questParticipants', participant.id), {
+      status: 'claimed',
+      progressValue: Math.max(participant.progressValue, quest.targetValue),
+      rewardXpClaimed: quest.rewardXp,
+      claimedAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    });
+    if (quest.rewardDecorationId) {
+      const invId = `${firebaseUser.uid}_${quest.rewardDecorationId}`;
+      batch.set(doc(db, 'memberInventories', invId), {
+        id: invId,
+        userId: firebaseUser.uid,
+        decorationId: quest.rewardDecorationId,
+        source: 'quest',
+        sourceLabel: `Hadiah Quest: ${quest.title}`.slice(0, 120),
+        acquiredAt: serverTimestamp(),
+      });
+    }
+    await batch.commit();
+    await awardXpOnce('quest_completed', `${quest.id}_${participant.periodKey}`, quest.rewardXp, `Klaim Quest: ${quest.title}`);
+    setBannerMessage({ type: 'success', text: `Hadiah quest "${quest.title}" berhasil diklaim!` });
+  };
+
+  const handleSaveQuest = async (q: Omit<ReadingQuest, 'createdBy' | 'createdAt' | 'updatedAt'>) => {
+    if (!firebaseUser) return;
+    const ref = doc(db, 'quests', q.id);
+    const snap = await getDoc(ref);
+    if (snap.exists()) {
+      await updateDoc(ref, { ...stripUndefined(q as unknown as Record<string, unknown>), updatedAt: serverTimestamp() });
+    } else {
+      await setDoc(ref, {
+        ...stripUndefined(q as unknown as Record<string, unknown>),
+        createdBy: firebaseUser.uid,
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      });
+    }
+  };
+
+  const handleDeleteQuest = async (id: string) => {
+    await deleteDoc(doc(db, 'quests', id));
+  };
+
+  const handleToggleQuest = async (q: ReadingQuest) => {
+    await updateDoc(doc(db, 'quests', q.id), { isActive: !q.isActive, updatedAt: serverTimestamp() });
+  };
+
+  const handleSeedDefaultQuests = async () => {
+    for (const q of buildDefaultQuests()) {
+      await handleSaveQuest(q);
+    }
+    setBannerMessage({ type: 'success', text: '5 quest awal berhasil dimuat.' });
+  };
+
+  // 14. Level & XP Admin Handlers
+  const handleSaveLevel = async (lvl: Omit<LevelConfig, 'updatedAt'>) => {
+    await setDoc(doc(db, 'levelConfigs', lvl.id), {
+      ...stripUndefined(lvl as unknown as Record<string, unknown>),
+      updatedAt: serverTimestamp(),
+    });
+  };
+
+  const handleSaveXpRule = async (rule: Omit<XpRuleConfig, 'updatedAt'>) => {
+    await setDoc(doc(db, 'xpRules', rule.id), {
+      ...rule,
+      updatedAt: serverTimestamp(),
+    });
+  };
+
+  const handleAdjustMemberXp = async (
+    userId: string,
+    userName: string,
+    amount: number,
+    reason: string
+  ) => {
+    if (!firebaseUser) return;
+    const id = `xp_adj_${userId}_${Date.now().toString(36)}`.slice(0, 128);
+    await setDoc(doc(db, 'xpTransactions', id), {
+      id,
+      userId,
+      userName: userName.slice(0, 120),
+      sourceType: 'admin_adjustment',
+      refId: id,
+      amount: Math.round(amount),
+      reason: reason.slice(0, 200),
+      createdBy: firebaseUser.uid,
+      createdAt: serverTimestamp(),
+    });
+    await logAdminActivity(
+      'adjust_xp',
+      'user',
+      userId,
+      `Koreksi XP ${amount >= 0 ? `+${amount}` : amount} untuk ${userName}`,
+      reason
+    );
+  };
+
+  // 15. My Reading Room Handlers
+  const handleSaveRoom = async (room: {
+    roomName: string;
+    themeId: string;
+    isPublic: boolean;
+    placements: PlacedDecoration[];
+  }) => {
+    if (!firebaseUser) return;
+    await setDoc(doc(db, 'memberReadingRooms', firebaseUser.uid), {
+      userId: firebaseUser.uid,
+      ownerName: (profile?.displayName || firebaseUser.displayName || 'Anggota').slice(0, 120),
+      roomName: room.roomName.slice(0, 80),
+      themeId: room.themeId,
+      isPublic: room.isPublic,
+      placements: room.placements.slice(0, 40),
+      updatedAt: serverTimestamp(),
+    });
+  };
+
+  const handleSaveDecoration = async (
+    item: Omit<RoomDecorationItem, 'createdBy' | 'createdAt' | 'updatedAt'>
+  ) => {
+    if (!firebaseUser) return;
+    await setDoc(doc(db, 'roomDecorations', item.id), {
+      ...stripUndefined(item as unknown as Record<string, unknown>),
+      createdBy: firebaseUser.uid,
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    });
+  };
+
+  const handleDeleteDecoration = async (id: string) => {
+    await deleteDoc(doc(db, 'roomDecorations', id));
+  };
+
+  const handleToggleDecoration = async (item: RoomDecorationItem) => {
+    await updateDoc(doc(db, 'roomDecorations', item.id), {
+      isActive: !item.isActive,
+      updatedAt: serverTimestamp(),
+    });
+  };
+
+  const handleSaveTheme = async (theme: Omit<RoomTheme, 'updatedAt'>) => {
+    await setDoc(doc(db, 'roomThemes', theme.id), {
+      ...theme,
+      updatedAt: serverTimestamp(),
+    });
+  };
+
   const handleLogReadingSession = async (payload: {
     book: Book;
     pagesRead: number;
@@ -1905,6 +2830,636 @@ export default function App() {
   const handleDeleteReadingLog = async (logId: string) => {
     await deleteDoc(doc(db, 'readingLogs', logId));
   };
+
+  /* =====================================================================
+   * PHASE 2 HELPERS & HANDLERS (FITUR 6–10)
+   * ===================================================================== */
+  const handleSeedDefaultChallenges = useCallback(async () => {
+    if (!firebaseUser || !isAdmin) return;
+    const defaults = buildDefaultChallenges();
+    const batch = writeBatch(db);
+    defaults.forEach((c) => {
+      batch.set(
+        doc(db, 'challenges', c.id),
+        stripUndefined({
+          ...c,
+          createdBy: firebaseUser.uid,
+          createdAt: serverTimestamp(),
+          updatedAt: serverTimestamp(),
+        })
+      );
+    });
+    await batch.commit();
+    setBannerMessage({ type: 'success', text: '5 template Reading Challenge awal berhasil dimuat.' });
+  }, [firebaseUser, isAdmin]);
+
+  const handleSeedDefaultBadges = useCallback(async () => {
+    if (!firebaseUser || !isAdmin) return;
+    const batch = writeBatch(db);
+    DEFAULT_BADGES.forEach((b) => {
+      batch.set(
+        doc(db, 'badges', b.id),
+        stripUndefined({
+          ...b,
+          createdBy: firebaseUser.uid,
+          createdAt: serverTimestamp(),
+          updatedAt: serverTimestamp(),
+        })
+      );
+    });
+    await batch.commit();
+    setBannerMessage({ type: 'success', text: '7 badge awal berhasil dimuat ke Firestore.' });
+  }, [firebaseUser, isAdmin]);
+
+  const handleSeedDefaultQuotes = useCallback(async () => {
+    if (!firebaseUser || !isAdmin) return;
+    const batch = writeBatch(db);
+    DEFAULT_QUOTES.forEach((q) => {
+      batch.set(
+        doc(db, 'quotes', q.id),
+        stripUndefined({
+          ...q,
+          createdBy: firebaseUser.uid,
+          createdAt: serverTimestamp(),
+          updatedAt: serverTimestamp(),
+        })
+      );
+    });
+    await batch.commit();
+    setBannerMessage({ type: 'success', text: '7 kutipan awal berhasil dimuat ke Firestore.' });
+  }, [firebaseUser, isAdmin]);
+
+  const handleSeedDefaultBookOfWeek = useCallback(async () => {
+    if (!firebaseUser || !isAdmin) return;
+    const item = buildDefaultBookOfWeek();
+    const targetBookId = books.some((b) => b.id === item.bookId)
+      ? item.bookId
+      : books[0]?.id || item.bookId;
+    await setDoc(
+      doc(db, 'bookOfWeeks', item.id),
+      stripUndefined({
+        ...item,
+        bookId: targetBookId,
+        createdBy: firebaseUser.uid,
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      })
+    );
+    setBannerMessage({ type: 'success', text: 'Contoh Book of the Week berhasil dipublikasikan.' });
+  }, [firebaseUser, isAdmin, books]);
+
+  // One-shot Admin-only auto-seed for empty Phase 2 collections
+  useEffect(() => {
+    if (
+      !authReady ||
+      !firebaseUser ||
+      !isAdmin ||
+      !challengesLoaded ||
+      !badgesLoaded ||
+      !quotesLoaded ||
+      !bookOfWeeksLoaded ||
+      seededPhaseTwoRef.current
+    ) {
+      return;
+    }
+    seededPhaseTwoRef.current = true;
+    (async () => {
+      try {
+        if (rawChallenges.length === 0) await handleSeedDefaultChallenges();
+        if (rawBadges.length === 0) await handleSeedDefaultBadges();
+        if (rawQuotes.length === 0) await handleSeedDefaultQuotes();
+        if (rawBookOfWeeks.length === 0) await handleSeedDefaultBookOfWeek();
+      } catch (err) {
+        console.warn('Auto-seed Tahap 2 dilewati:', err);
+      }
+    })();
+  }, [
+    authReady,
+    firebaseUser,
+    isAdmin,
+    challengesLoaded,
+    badgesLoaded,
+    quotesLoaded,
+    bookOfWeeksLoaded,
+    rawChallenges.length,
+    rawBadges.length,
+    rawQuotes.length,
+    rawBookOfWeeks.length,
+    handleSeedDefaultChallenges,
+    handleSeedDefaultBadges,
+    handleSeedDefaultQuotes,
+    handleSeedDefaultBookOfWeek,
+  ]);
+
+  // 6. Rekomendasi Buku Handlers
+  const logRecommendationEvent = useCallback(
+    async (book: Book, action: 'open' | 'favorite' | 'dismiss', source: RecommendationEventSource, recId?: string) => {
+      if (!firebaseUser || isSuspended) return;
+      const evId = `recev_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+      try {
+        await setDoc(
+          doc(db, 'recommendationEvents', evId),
+          stripUndefined({
+            id: evId,
+            bookId: book.id,
+            bookTitle: book.title.slice(0, 200),
+            source,
+            action,
+            recommendationId: recId,
+            activityDate: todayIsoDate(),
+            createdAt: serverTimestamp(),
+          })
+        );
+      } catch {
+        // Non-blocking analytics
+      }
+    },
+    [firebaseUser, isSuspended]
+  );
+
+  const handleOpenRecommendedBook = async (
+    book: Book,
+    source: RecommendationEventSource,
+    recommendationId?: string
+  ) => {
+    setDetailBookId(book.id);
+    if (firebaseUser && !isSuspended) {
+      logRecommendationEvent(book, 'open', source, recommendationId);
+      if (recommendationId && recommendations.some((r) => r.id === recommendationId)) {
+        updateDoc(doc(db, 'recommendations', recommendationId), {
+          clickCount: increment(1),
+          updatedAt: serverTimestamp(),
+        }).catch(() => {});
+      }
+    }
+  };
+
+  const handleTogglePreferredCategory = async (categoryName: string) => {
+    if (!firebaseUser) {
+      navigate('login');
+      return;
+    }
+    const current = recommendationPref?.preferredCategories || [];
+    const exists = current.includes(categoryName);
+    const next = exists
+      ? current.filter((c) => c !== categoryName)
+      : [...current, categoryName].slice(0, 10);
+    await setDoc(
+      doc(db, 'recommendationPrefs', firebaseUser.uid),
+      {
+        userId: firebaseUser.uid,
+        preferredCategories: next,
+        dismissedBookIds: (recommendationPref?.dismissedBookIds || []).slice(-50),
+        visitedAreas: (recommendationPref?.visitedAreas || []).slice(0, 20),
+        updatedAt: serverTimestamp(),
+      },
+      { merge: true }
+    );
+  };
+
+  const handleDismissRecommendedBook = async (book: Book) => {
+    if (!firebaseUser) {
+      navigate('login');
+      return;
+    }
+    const current = recommendationPref?.dismissedBookIds || [];
+    if (current.includes(book.id)) return;
+    const next = [...current, book.id].slice(-50);
+    await setDoc(
+      doc(db, 'recommendationPrefs', firebaseUser.uid),
+      {
+        userId: firebaseUser.uid,
+        preferredCategories: (recommendationPref?.preferredCategories || []).slice(0, 10),
+        dismissedBookIds: next,
+        visitedAreas: (recommendationPref?.visitedAreas || []).slice(0, 20),
+        updatedAt: serverTimestamp(),
+      },
+      { merge: true }
+    );
+    logRecommendationEvent(book, 'dismiss', 'personalized');
+    setBannerMessage({ type: 'info', text: `"${book.title}" disembunyikan dari rekomendasi Anda.` });
+  };
+
+  const handleResetDismissed = async () => {
+    if (!firebaseUser) return;
+    await setDoc(
+      doc(db, 'recommendationPrefs', firebaseUser.uid),
+      {
+        userId: firebaseUser.uid,
+        preferredCategories: recommendationPref?.preferredCategories || [],
+        dismissedBookIds: [],
+        visitedAreas: recommendationPref?.visitedAreas || [],
+        updatedAt: serverTimestamp(),
+      },
+      { merge: true }
+    );
+    setBannerMessage({ type: 'success', text: 'Daftar buku yang disembunyikan telah dipulihkan.' });
+  };
+
+  const handleSaveRecommendation = async (data: {
+    id?: string;
+    bookId: string;
+    groupTitle: string;
+    groupType: RecommendationGroupType;
+    reason: string;
+    startDate: string;
+    endDate: string;
+    sortOrder: number;
+    isActive: boolean;
+  }) => {
+    if (!firebaseUser) return;
+    const id = data.id || `rec_${normalizeSlug(data.groupTitle)}_${Date.now().toString(36)}`;
+    const ref = doc(db, 'recommendations', id);
+    const snap = await getDoc(ref);
+    if (snap.exists()) {
+      await updateDoc(ref, {
+        bookId: data.bookId,
+        groupTitle: data.groupTitle.slice(0, 100),
+        groupType: data.groupType,
+        reason: data.reason.slice(0, 400),
+        startDate: data.startDate,
+        endDate: data.endDate,
+        sortOrder: data.sortOrder,
+        isActive: data.isActive,
+        updatedAt: serverTimestamp(),
+      });
+    } else {
+      await setDoc(ref, {
+        id,
+        bookId: data.bookId,
+        groupTitle: data.groupTitle.slice(0, 100),
+        groupType: data.groupType,
+        reason: data.reason.slice(0, 400),
+        startDate: data.startDate,
+        endDate: data.endDate,
+        sortOrder: data.sortOrder,
+        isActive: data.isActive,
+        clickCount: 0,
+        createdBy: firebaseUser.uid,
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      });
+    }
+  };
+
+  const handleDeleteRecommendation = async (id: string) => {
+    await deleteDoc(doc(db, 'recommendations', id));
+  };
+
+  const handleToggleRecommendation = async (rec: BookRecommendation) => {
+    await updateDoc(doc(db, 'recommendations', rec.id), {
+      isActive: !rec.isActive,
+      updatedAt: serverTimestamp(),
+    });
+  };
+
+  // 7. Reading Challenge Handlers
+  const handleJoinChallenge = async (challenge: ReadingChallenge) => {
+    if (!firebaseUser) {
+      navigate('login');
+      return;
+    }
+    if (isSuspended) {
+      setBannerMessage({ type: 'error', text: 'Akun Anda sedang ditangguhkan.' });
+      return;
+    }
+    if (!rawChallenges.some((c) => c.id === challenge.id)) {
+      setBannerMessage({
+        type: 'info',
+        text: 'Tantangan ini masih berupa pratinjau. Administrator perlu mempublikasikan tantangan terlebih dahulu.',
+      });
+      return;
+    }
+    const partId = `${firebaseUser.uid}_${challenge.id}`;
+    await setDoc(doc(db, 'challengeParticipants', partId), {
+      id: partId,
+      challengeId: challenge.id,
+      userId: firebaseUser.uid,
+      userName: (profile?.displayName || firebaseUser.displayName || 'Anggota').slice(0, 120),
+      status: 'joined',
+      progressValue: 0,
+      targetValue: challenge.targetValue,
+      rewardXpClaimed: 0,
+      joinedAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    });
+    setBannerMessage({ type: 'success', text: `Anda resmi bergabung dalam "${challenge.title}".` });
+  };
+
+  const handleClaimChallengeReward = async (
+    challenge: ReadingChallenge,
+    participant: ChallengeParticipant
+  ) => {
+    if (!firebaseUser || participant.status !== 'completed') return;
+    await updateDoc(doc(db, 'challengeParticipants', participant.id), {
+      status: 'claimed',
+      rewardXpClaimed: challenge.rewardXp,
+      claimedAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    });
+    setBannerMessage({
+      type: 'success',
+      text: `Hadiah "${challenge.rewardLabel}" berhasil diklaim!`,
+    });
+  };
+
+  const handleSaveChallenge = async (
+    data: Omit<ReadingChallenge, 'createdBy' | 'createdAt' | 'updatedAt'> & { id?: string }
+  ) => {
+    if (!firebaseUser) return;
+    const id = data.id || `chal_${normalizeSlug(data.title)}_${Date.now().toString(36)}`;
+    const ref = doc(db, 'challenges', id);
+    const snap = await getDoc(ref);
+    const payload = stripUndefined({
+      ...data,
+      id,
+      updatedAt: serverTimestamp(),
+    });
+    if (snap.exists()) {
+      await updateDoc(ref, payload);
+    } else {
+      await setDoc(ref, { ...payload, createdBy: firebaseUser.uid, createdAt: serverTimestamp() });
+    }
+  };
+
+  const handleDeleteChallenge = async (id: string) => {
+    await deleteDoc(doc(db, 'challenges', id));
+  };
+
+  const handleToggleArchiveChallenge = async (c: ReadingChallenge) => {
+    await updateDoc(doc(db, 'challenges', c.id), {
+      isArchived: !c.isArchived,
+      updatedAt: serverTimestamp(),
+    });
+  };
+
+  const handleToggleActiveChallenge = async (c: ReadingChallenge) => {
+    await updateDoc(doc(db, 'challenges', c.id), {
+      isActive: !c.isActive,
+      updatedAt: serverTimestamp(),
+    });
+  };
+
+  // 8. Badge Handlers
+  const handleSaveBadge = async (
+    data: Omit<BadgeDefinition, 'createdBy' | 'createdAt' | 'updatedAt'> & { id?: string }
+  ) => {
+    if (!firebaseUser) return;
+    const id = data.id || `badge_${normalizeSlug(data.code || data.name)}`;
+    const ref = doc(db, 'badges', id);
+    const snap = await getDoc(ref);
+    const payload = stripUndefined({
+      ...data,
+      id,
+      updatedAt: serverTimestamp(),
+    });
+    if (snap.exists()) {
+      await updateDoc(ref, payload);
+    } else {
+      await setDoc(ref, { ...payload, createdBy: firebaseUser.uid, createdAt: serverTimestamp() });
+    }
+  };
+
+  const handleDeleteBadge = async (id: string) => {
+    await deleteDoc(doc(db, 'badges', id));
+  };
+
+  const handleToggleBadge = async (b: BadgeDefinition) => {
+    await updateDoc(doc(db, 'badges', b.id), {
+      isActive: !b.isActive,
+      updatedAt: serverTimestamp(),
+    });
+  };
+
+  // 9. Quote of the Day Handlers
+  const handleToggleQuoteLike = async (quote: DailyQuote) => {
+    if (!firebaseUser) {
+      navigate('login');
+      return;
+    }
+    if (isSuspended) {
+      setBannerMessage({ type: 'error', text: 'Akun Anda sedang ditangguhkan.' });
+      return;
+    }
+    if (!rawQuotes.some((q) => q.id === quote.id)) {
+      setBannerMessage({
+        type: 'info',
+        text: 'Kutipan ini masih berupa pratinjau. Administrator perlu mempublikasikan kutipan terlebih dahulu.',
+      });
+      return;
+    }
+    const likeId = `${firebaseUser.uid}_${quote.id}`;
+    const alreadyLiked = quoteLikes.some((l) => l.id === likeId);
+    const batch = writeBatch(db);
+    if (alreadyLiked) {
+      batch.delete(doc(db, 'quoteLikes', likeId));
+      batch.update(doc(db, 'quotes', quote.id), {
+        likeCount: Math.max(0, (quote.likeCount || 0) - 1),
+        updatedAt: serverTimestamp(),
+      });
+    } else {
+      batch.set(doc(db, 'quoteLikes', likeId), {
+        id: likeId,
+        userId: firebaseUser.uid,
+        quoteId: quote.id,
+        quoteText: quote.text.slice(0, 600),
+        quoteAuthor: quote.author.slice(0, 120),
+        createdAt: serverTimestamp(),
+      });
+      batch.update(doc(db, 'quotes', quote.id), {
+        likeCount: (quote.likeCount || 0) + 1,
+        updatedAt: serverTimestamp(),
+      });
+    }
+    await batch.commit();
+  };
+
+  const handleSaveQuote = async (data: {
+    id?: string;
+    text: string;
+    author: string;
+    sourceBookTitle?: string;
+    sourceBookId?: string;
+    sourceRef?: string;
+    imageUrl?: string;
+    category: string;
+    scheduledDate?: string;
+    isActive: boolean;
+    isFeatured: boolean;
+  }) => {
+    if (!firebaseUser) return;
+    const id = data.id || `quote_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 5)}`;
+    const ref = doc(db, 'quotes', id);
+    const snap = await getDoc(ref);
+    const payload = stripUndefined({
+      ...data,
+      id,
+      updatedAt: serverTimestamp(),
+    });
+    if (snap.exists()) {
+      await updateDoc(ref, payload);
+    } else {
+      await setDoc(ref, {
+        ...payload,
+        createdBy: firebaseUser.uid,
+        likeCount: 0,
+        createdAt: serverTimestamp(),
+      });
+    }
+    setBannerMessage({ type: 'success', text: 'Kutipan berhasil disimpan.' });
+  };
+
+  const handleDeleteQuote = async (id: string) => {
+    await deleteDoc(doc(db, 'quotes', id));
+  };
+
+  const handleToggleQuote = async (q: DailyQuote) => {
+    await updateDoc(doc(db, 'quotes', q.id), {
+      isActive: !q.isActive,
+      updatedAt: serverTimestamp(),
+    });
+  };
+
+  // 10. Book of the Week Handlers
+  const handleOpenBookOfWeek = (item: BookOfTheWeek) => {
+    navigate('buku-minggu-ini');
+    if (
+      firebaseUser &&
+      !isSuspended &&
+      rawBookOfWeeks.some((b) => b.id === item.id) &&
+      !viewedBowSessionRef.current.has(item.id)
+    ) {
+      viewedBowSessionRef.current.add(item.id);
+      updateDoc(doc(db, 'bookOfWeeks', item.id), {
+        viewCount: increment(1),
+        updatedAt: serverTimestamp(),
+      }).catch(() => {});
+    }
+  };
+
+  const handleSaveBookOfWeek = async (data: {
+    id?: string;
+    bookId: string;
+    weekStartDate: string;
+    weekEndDate: string;
+    headline: string;
+    curatorNote: string;
+    highlightPoints: string[];
+    isActive: boolean;
+  }) => {
+    if (!firebaseUser) return;
+    const id = data.id || `bow_${normalizeSlug(data.bookId)}_${Date.now().toString(36)}`;
+    const ref = doc(db, 'bookOfWeeks', id);
+    const snap = await getDoc(ref);
+    const adminName = profile?.displayName || firebaseUser.displayName || firebaseUser.email || 'Admin';
+    const linkedTitle = books.find((b) => b.id === data.bookId)?.title || data.bookId;
+    const payload = stripUndefined({
+      ...data,
+      id,
+      updatedAt: serverTimestamp(),
+    });
+    if (snap.exists()) {
+      const existingData = snap.data() as BookOfTheWeek;
+      const entry: BookOfWeekChangeEntry = {
+        action: 'updated',
+        summary: `Memperbarui "${linkedTitle}" (${data.weekStartDate} s.d. ${data.weekEndDate}) · ${data.isActive ? 'Aktif' : 'Nonaktif'}`,
+        adminName,
+        timestampIso: new Date().toISOString(),
+      };
+      const prevHistory = Array.isArray(existingData.changeHistory) ? existingData.changeHistory : [];
+      await updateDoc(ref, {
+        ...payload,
+        changeHistory: [entry, ...prevHistory].slice(0, 20),
+      });
+    } else {
+      const entry: BookOfWeekChangeEntry = {
+        action: 'created',
+        summary: `Membuat jadwal "${linkedTitle}" (${data.weekStartDate} s.d. ${data.weekEndDate})`,
+        adminName,
+        timestampIso: new Date().toISOString(),
+      };
+      await setDoc(ref, {
+        ...payload,
+        createdBy: firebaseUser.uid,
+        viewCount: 0,
+        changeHistory: [entry],
+        createdAt: serverTimestamp(),
+      });
+    }
+    setBannerMessage({ type: 'success', text: 'Book of the Week berhasil disimpan.' });
+  };
+
+  const handleDeleteBookOfWeek = async (id: string) => {
+    await deleteDoc(doc(db, 'bookOfWeeks', id));
+  };
+
+  const handleToggleBookOfWeek = async (item: BookOfTheWeek) => {
+    const nextActive = !item.isActive;
+    const adminName = profile?.displayName || firebaseUser?.displayName || firebaseUser?.email || 'Admin';
+    const entry: BookOfWeekChangeEntry = {
+      action: nextActive ? 'activated' : 'deactivated',
+      summary: `${nextActive ? 'Mengaktifkan' : 'Menonaktifkan'} periode ${item.weekStartDate} s.d. ${item.weekEndDate}`,
+      adminName,
+      timestampIso: new Date().toISOString(),
+    };
+    const prevHistory = Array.isArray(item.changeHistory) ? item.changeHistory : [];
+    await updateDoc(doc(db, 'bookOfWeeks', item.id), {
+      isActive: nextActive,
+      changeHistory: [entry, ...prevHistory].slice(0, 20),
+      updatedAt: serverTimestamp(),
+    });
+  };
+
+  // Derived Phase 2 Collections (graceful fallback to defaults before admin seeds)
+  const challenges = useMemo(
+    () =>
+      rawChallenges.length > 0
+        ? rawChallenges
+        : (buildDefaultChallenges() as ReadingChallenge[]),
+    [rawChallenges]
+  );
+
+  const badges = useMemo(
+    () => (rawBadges.length > 0 ? rawBadges : (DEFAULT_BADGES as BadgeDefinition[])),
+    [rawBadges]
+  );
+
+  const quotes = useMemo(
+    () => (rawQuotes.length > 0 ? rawQuotes : (DEFAULT_QUOTES as DailyQuote[])),
+    [rawQuotes]
+  );
+
+  const bookOfWeeks = useMemo(
+    () =>
+      rawBookOfWeeks.length > 0
+        ? rawBookOfWeeks
+        : ([buildDefaultBookOfWeek()] as BookOfTheWeek[]),
+    [rawBookOfWeeks]
+  );
+
+  const myChallengeParticipants = useMemo(
+    () =>
+      firebaseUser
+        ? challengeParticipants.filter((p) => p.userId === firebaseUser.uid)
+        : [],
+    [challengeParticipants, firebaseUser]
+  );
+
+  const myUserBadges = useMemo(
+    () => (firebaseUser ? userBadges.filter((ub) => ub.userId === firebaseUser.uid) : []),
+    [userBadges, firebaseUser]
+  );
+
+  const myQuoteLikes = useMemo(
+    () => (firebaseUser ? quoteLikes.filter((l) => l.userId === firebaseUser.uid) : []),
+    [quoteLikes, firebaseUser]
+  );
+
+  const challengeParticipantCounts = useMemo(() => {
+    const map = new Map<string, number>();
+    challengeParticipants.forEach((p) => map.set(p.challengeId, (map.get(p.challengeId) || 0) + 1));
+    return map;
+  }, [challengeParticipants]);
 
   // Derived Collections
   const myLoans = useMemo(
@@ -2012,6 +3567,40 @@ export default function App() {
     [readingLogs, firebaseUser]
   );
 
+  const earnedBadgeIds = useMemo(() => new Set(myUserBadges.map((b) => b.badgeId)), [myUserBadges]);
+
+  const questProgressCtx = useMemo<QuestProgressContext>(
+    () => ({
+      shelfCount: myReadingList.length,
+      completedBookCount: myReadingList.filter((e) => e.status === 'completed').length,
+      reviewCount: myReviews.length,
+      joinedChallengeCount: myChallengeParticipants.length,
+      completedQuizCount: myQuizAttempts.filter((a) => a.passed).length,
+      favoriteCount: myFavorites.length,
+      savedQuoteCount: myQuoteLikes.length,
+      explored3d,
+    }),
+    [
+      myReadingList,
+      myReviews.length,
+      myChallengeParticipants.length,
+      myQuizAttempts,
+      myFavorites.length,
+      myQuoteLikes.length,
+      explored3d,
+    ]
+  );
+
+  const claimableQuestCount = useMemo(() => {
+    const today = todayIsoDate();
+    return quests.filter((q) => {
+      const pk = getQuestPeriodKey(q, today);
+      const p = myQuestParticipants.find((item) => item.questId === q.id && item.periodKey === pk);
+      const prog = computeQuestProgress(q, questProgressCtx);
+      return getQuestStatus(q, p, prog, today) === 'claimable';
+    }).length;
+  }, [quests, myQuestParticipants, questProgressCtx]);
+
   const filteredBooks = useMemo(
     () =>
       filterAndSortBooks(books, searchFilters, ratingSummaryByBookId, popularityByBookId),
@@ -2038,17 +3627,205 @@ export default function App() {
     [myReadingList]
   );
 
+  const todayStr = todayIsoDate();
+  const dailyQuoteMeta = useMemo(
+    () => pickDailyQuoteWithMeta(quotes, todayStr),
+    [quotes, todayStr]
+  );
+  const dailyQuote = dailyQuoteMeta.quote;
+  const currentBookOfWeek = useMemo(
+    () => pickCurrentBookOfWeek(bookOfWeeks, todayStr),
+    [bookOfWeeks, todayStr]
+  );
+  const currentBookOfWeekBook = useMemo(
+    () =>
+      currentBookOfWeek
+        ? books.find((b) => b.id === currentBookOfWeek.bookId) || null
+        : null,
+    [books, currentBookOfWeek]
+  );
+  const isDailyQuoteLiked = useMemo(
+    () => (dailyQuote ? myQuoteLikes.some((l) => l.quoteId === dailyQuote.id) : false),
+    [dailyQuote, myQuoteLikes]
+  );
+
+  const detailSimilarBooks = useMemo(() => {
+    if (!detailBook) return [];
+    const dismissed = new Set(recommendationPref?.dismissedBookIds || []);
+    return computeSimilarBooks(detailBook, books, dismissed, 4).map((s) => ({
+      book: s.book,
+      reason: s.reason,
+    }));
+  }, [detailBook, books, recommendationPref?.dismissedBookIds]);
+
+  const badgeProgressContext: BadgeProgressContext = useMemo(
+    () => ({
+      readingList: myReadingList,
+      readingLogs: myReadingLogs,
+      participants: myChallengeParticipants,
+      myReviews,
+      myFavorites,
+      visitedAreasCount: (recommendationPref?.visitedAreas || []).length,
+    }),
+    [myReadingList, myReadingLogs, myChallengeParticipants, myReviews, myFavorites, recommendationPref?.visitedAreas]
+  );
+
+  // Track visited areas for Library Explorer badge
+  useEffect(() => {
+    if (!authReady || !firebaseUser || isSuspended || !EXPLORABLE_AREAS.has(activeNav)) return;
+    const existing = recommendationPref?.visitedAreas || [];
+    if (existing.includes(activeNav)) return;
+    const key = `${firebaseUser.uid}_${activeNav}`;
+    if (visitedAreaWriteRef.current.has(key)) return;
+    visitedAreaWriteRef.current.add(key);
+    const nextAreas = Array.from(new Set([...existing, activeNav])).slice(0, 20);
+    setDoc(
+      doc(db, 'recommendationPrefs', firebaseUser.uid),
+      {
+        userId: firebaseUser.uid,
+        preferredCategories: recommendationPref?.preferredCategories || [],
+        dismissedBookIds: recommendationPref?.dismissedBookIds || [],
+        visitedAreas: nextAreas,
+        updatedAt: serverTimestamp(),
+      },
+      { merge: true }
+    ).catch(() => {
+      visitedAreaWriteRef.current.delete(key);
+    });
+  }, [authReady, firebaseUser, isSuspended, activeNav, recommendationPref?.visitedAreas, recommendationPref?.preferredCategories, recommendationPref?.dismissedBookIds]);
+
+  // Auto-sync real Reading Challenge progress & completion notification
+  useEffect(() => {
+    if (!authReady || !firebaseUser || isSuspended || rawChallenges.length === 0) return;
+    myChallengeParticipants.forEach((p) => {
+      if (p.status === 'claimed') return;
+      const chal = rawChallenges.find((c) => c.id === p.challengeId);
+      if (!chal) return;
+      const computed = computeChallengeProgress(chal, myReadingList, myReadingLogs);
+      const monotonic = Math.max(p.progressValue || 0, computed);
+      const shouldComplete = p.status === 'joined' && monotonic >= chal.targetValue;
+      const shouldUpdateProgress = monotonic > (p.progressValue || 0);
+      if (!shouldComplete && !shouldUpdateProgress) return;
+
+      const syncKey = `${p.id}_${monotonic}_${shouldComplete ? 'done' : 'prog'}`;
+      if (syncedChallengeKeysRef.current.has(syncKey)) return;
+      syncedChallengeKeysRef.current.add(syncKey);
+
+      (async () => {
+        try {
+          const batch = writeBatch(db);
+          batch.update(doc(db, 'challengeParticipants', p.id), {
+            progressValue: monotonic,
+            status: shouldComplete ? 'completed' : p.status,
+            ...(shouldComplete ? { completedAt: serverTimestamp() } : {}),
+            updatedAt: serverTimestamp(),
+          });
+          if (shouldComplete) {
+            const notifId = `chal_done_${firebaseUser.uid}_${chal.id}`;
+            batch.set(doc(db, 'notifications', notifId), {
+              id: notifId,
+              userId: firebaseUser.uid,
+              userEmail: firebaseUser.email || 'anggota@pustaka.local',
+              userName: (profile?.displayName || firebaseUser.displayName || 'Anggota').slice(0, 120),
+              challengeId: chal.id,
+              bookId: chal.id,
+              bookTitle: chal.title.slice(0, 200),
+              type: 'challenge_completed',
+              title: `Tantangan Selesai: ${chal.title}`.slice(0, 160),
+              message: `Selamat! Anda telah menyelesaikan Reading Challenge "${chal.title}". Klaim hadiah ${chal.rewardLabel} di halaman Challenge.`,
+              overdueDays: 0,
+              isRead: false,
+              createdAt: serverTimestamp(),
+              updatedAt: serverTimestamp(),
+            });
+          }
+          await batch.commit();
+          if (shouldComplete) {
+            setBannerMessage({
+              type: 'success',
+              text: `Selamat! Reading Challenge "${chal.title}" selesai.`,
+            });
+          }
+        } catch {
+          syncedChallengeKeysRef.current.delete(syncKey);
+        }
+      })();
+    });
+  }, [authReady, firebaseUser, isSuspended, rawChallenges, myChallengeParticipants, myReadingList, myReadingLogs, profile?.displayName]);
+
+  // Auto-award newly earned Badges (deterministic ID prevents duplicates)
+  useEffect(() => {
+    if (!authReady || !firebaseUser || isSuspended || rawBadges.length === 0) return;
+    const earnedIds = new Set(myUserBadges.map((ub) => ub.badgeId));
+    rawBadges.forEach((badge) => {
+      if (!badge.isActive || earnedIds.has(badge.id)) return;
+      const progress = computeBadgeProgress(badge, badgeProgressContext);
+      if (progress < badge.targetValue) return;
+      const awardId = `${firebaseUser.uid}_${badge.id}`;
+      if (awardedBadgeKeysRef.current.has(awardId)) return;
+      awardedBadgeKeysRef.current.add(awardId);
+
+      (async () => {
+        try {
+          const existingSnap = await getDoc(doc(db, 'userBadges', awardId));
+          if (existingSnap.exists()) return;
+          const batch = writeBatch(db);
+          batch.set(doc(db, 'userBadges', awardId), {
+            id: awardId,
+            userId: firebaseUser.uid,
+            userName: (profile?.displayName || firebaseUser.displayName || 'Anggota').slice(0, 120),
+            badgeId: badge.id,
+            badgeName: badge.name.slice(0, 100),
+            badgeCategory: badge.category,
+            rewardXp: badge.rewardXp,
+            earnedAt: serverTimestamp(),
+          });
+          const notifId = `badge_earned_${firebaseUser.uid}_${badge.id}`;
+          batch.set(doc(db, 'notifications', notifId), {
+            id: notifId,
+            userId: firebaseUser.uid,
+            userEmail: firebaseUser.email || 'anggota@pustaka.local',
+            userName: (profile?.displayName || firebaseUser.displayName || 'Anggota').slice(0, 120),
+            badgeId: badge.id,
+            bookId: badge.id,
+            bookTitle: badge.name.slice(0, 200),
+            type: 'badge_earned',
+            title: `Badge Baru: ${badge.name}`.slice(0, 160),
+            message: `Luar biasa! Anda meraih badge "${badge.name}" (+${badge.rewardXp} XP). Lihat koleksi lengkap di halaman Badge.`,
+            overdueDays: 0,
+            isRead: false,
+            createdAt: serverTimestamp(),
+            updatedAt: serverTimestamp(),
+          });
+          await batch.commit();
+          setBannerMessage({
+            type: 'success',
+            text: `Badge baru diraih: "${badge.name}" (+${badge.rewardXp} XP)!`,
+          });
+        } catch {
+          awardedBadgeKeysRef.current.delete(awardId);
+        }
+      })();
+    });
+  }, [authReady, firebaseUser, isSuspended, rawBadges, myUserBadges, badgeProgressContext, profile?.displayName]);
+
   const navItems: { id: NavSection; label: string }[] = useMemo(() => {
     if (!firebaseUser) {
       return [
         { id: 'katalog', label: 'Katalog' },
-        { id: 'pinjaman', label: 'Rak Pinjaman' },
-        { id: 'notifikasi', label: 'Notifikasi' },
+        { id: 'rekomendasi', label: 'Rekomendasi' },
+        { id: 'challenge', label: 'Challenge' },
+        { id: 'badge', label: 'Badge' },
+        { id: 'kutipan', label: 'Kutipan' },
+        { id: 'buku-minggu-ini', label: 'Pilihan Minggu' },
       ];
     }
     if (isAdmin) {
       return [
         { id: 'katalog', label: 'Katalog' },
+        { id: 'rekomendasi', label: 'Rekomendasi' },
+        { id: 'challenge', label: 'Challenge' },
+        { id: 'badge', label: 'Badge' },
         { id: 'dashboard', label: 'Dasbor' },
         { id: 'favorit', label: 'Favorit' },
         { id: 'reservasi', label: 'Reservasi' },
@@ -2063,6 +3840,9 @@ export default function App() {
     }
     return [
       { id: 'katalog', label: 'Katalog' },
+      { id: 'rekomendasi', label: 'Rekomendasi' },
+      { id: 'challenge', label: 'Challenge' },
+      { id: 'badge', label: 'Badge' },
       { id: 'dashboard', label: 'Dasbor' },
       { id: 'favorit', label: 'Favorit' },
       { id: 'reservasi', label: 'Reservasi' },
@@ -2101,90 +3881,192 @@ export default function App() {
     />
   );
 
+  const memberSidebarGroups = useMemo(
+    () =>
+      buildMemberMenuGroups({
+        isSignedIn: Boolean(firebaseUser),
+        isAdmin,
+        activeLoanCount: myActiveLoans.length,
+        unreadNotifCount,
+        claimableQuestCount,
+      }),
+    [firebaseUser, isAdmin, myActiveLoans.length, unreadNotifCount, claimableQuestCount]
+  );
+
+  const adminSidebarGroups = useMemo(
+    () =>
+      buildAdminMenuGroups({
+        overdueCount: loans.filter(
+          (l) => l.status === 'overdue' || (l.status === 'active' && hitungDetailTenggat(l.dueAt, nowMs).isOverdue)
+        ).length,
+        pendingReservations: reservations.filter((r) => r.status === 'pending').length,
+        openReports: reviewReports.filter((r) => r.status === 'open').length,
+        unreadNotifs: notifications.filter((n) => !n.isRead).length,
+      }),
+    [loans, nowMs, reservations, reviewReports, notifications]
+  );
+
+  const isAdminSidebarMode = activeNav === 'admin' && Boolean(firebaseUser) && isAdmin;
+
   return (
-    <div className="min-h-screen flex flex-col bg-[#FAF6EE] text-[#0F2740]">
-      {/* Strict 1-Row, 3-Zone Top Bar Contract (Light Blue + Cream Harmony) */}
-      <header className="sticky top-0 z-30 bg-[#EFF7FC]/95 backdrop-blur-sm border-b border-[#CBE0EE]">
-        <div className="max-w-[1360px] mx-auto px-6 h-16 flex items-center justify-between gap-6">
-          {/* Zone 1: Brand Logo Mark + Wordmark */}
-          <button
-            type="button"
-            onClick={() => navigate('katalog')}
-            className="inline-flex items-center gap-2.5 whitespace-nowrap shrink-0 cursor-pointer group"
-            aria-label="Beranda Tatang Lib"
-          >
-            <svg
-              className="w-8 h-8 shrink-0"
-              viewBox="0 0 32 32"
-              fill="none"
-              xmlns="http://www.w3.org/2000/svg"
-              aria-hidden="true"
+    <div className="min-h-screen bg-[#FAF6EE] text-[#0F2740] flex">
+      {/* Unified Persistent Collapsible Sidebar (Member or Admin) */}
+      {isAdminSidebarMode ? (
+        <AppSidebar
+          isAdminMode
+          groups={adminSidebarGroups}
+          activeId={adminTab}
+          collapsed={sidebarCollapsed}
+          mobileOpen={mobileMenuOpen}
+          onToggleCollapse={() => setSidebarCollapsed((c) => !c)}
+          onCloseMobile={() => setMobileMenuOpen(false)}
+          onBrandClick={() => setAdminTab('aktivitas')}
+          onSelect={(id) => {
+            if (id === '__logout') {
+              void handleSignOut();
+            } else if (id === '__back_member') {
+              navigate('katalog');
+            } else {
+              setAdminTab(id);
+            }
+          }}
+        />
+      ) : (
+        <AppSidebar
+          isAdminMode={false}
+          groups={memberSidebarGroups}
+          activeId={activeNav}
+          activeLabelHint={sidebarLabelHint}
+          collapsed={sidebarCollapsed}
+          mobileOpen={mobileMenuOpen}
+          onToggleCollapse={() => setSidebarCollapsed((c) => !c)}
+          onCloseMobile={() => setMobileMenuOpen(false)}
+          onBrandClick={() => {
+            setSidebarLabelHint('Beranda');
+            navigate('katalog');
+          }}
+          onSelect={(id, label) => {
+            if (id === '__logout') {
+              void handleSignOut();
+            } else {
+              setSidebarLabelHint(id === 'katalog' ? label : undefined);
+              navigate(id);
+            }
+          }}
+        />
+      )}
+
+      {/* Right Shell (Slim Header + Fluid Main + Footer) */}
+      <div
+        className={`flex-1 flex flex-col min-w-0 transition-all duration-200 ${
+          sidebarCollapsed ? 'md:pl-[72px]' : 'md:pl-64'
+        }`}
+      >
+        {/* Slim Clean Top Header (No Main Menu Links — Moved to Left Sidebar) */}
+        <header className="sticky top-0 z-30 h-16 bg-[#EFF7FC]/95 backdrop-blur-sm border-b border-[#CBE0EE] px-4 sm:px-6 flex items-center justify-between gap-4">
+          <div className="flex items-center gap-3 min-w-0">
+            <button
+              type="button"
+              onClick={() => setMobileMenuOpen(true)}
+              aria-label="Buka menu sidebar"
+              className="md:hidden p-2 rounded-lg text-[#0F2740] hover:bg-[#E0F2FE] shrink-0"
             >
-              <rect width="32" height="32" rx="8" fill="#0369A1" />
-              <path
-                d="M8.5 10.5C8.5 9.67157 9.17157 9 10 9H15.2C15.6418 9 16 9.35817 16 9.8V22.2C16 22.6418 15.6418 23 15.2 23H10C9.17157 23 8.5 22.3284 8.5 21.5V10.5Z"
-                fill="#FAF6EE"
-              />
-              <path
-                d="M23.5 10.5C23.5 9.67157 22.8284 9 22 9H16.8C16.3582 9 16 9.35817 16 9.8V22.2C16 22.6418 16.3582 23 16.8 23H22C22.8284 23 23.5 22.3284 23.5 21.5V10.5Z"
-                fill="#E0F2FE"
-              />
-              <path d="M19.5 9H22V14.5L20.75 13.4L19.5 14.5V9Z" fill="#DC2626" />
-            </svg>
-            <span className="font-serif text-xl font-semibold tracking-tight text-[#0F2740] group-hover:text-[#0369A1] transition-colors">
-              Tatang Lib
-            </span>
-          </button>
+              <Menu className="w-5 h-5" />
+            </button>
+            <button
+              type="button"
+              onClick={() => navigate('katalog')}
+              className="md:hidden focus:outline-none"
+            >
+              <TatangLibLogo compact />
+            </button>
+            <button
+              type="button"
+              onClick={() => navigate('pencarian-lanjutan')}
+              className="hidden sm:inline-flex items-center gap-2 px-3 py-1.5 text-xs text-slate-600 bg-white border border-[#CBE0EE] rounded-lg hover:border-[#0284C7] transition-colors"
+            >
+              <Search className="w-3.5 h-3.5 text-[#0369A1]" />
+              <span>Cari koleksi buku...</span>
+            </button>
+          </div>
 
-          {/* Zone 2: Concise Role-Aware Nav Links */}
-          <nav
-            aria-label="Navigasi utama"
-            className="flex items-center gap-5 sm:gap-6 overflow-x-auto no-scrollbar"
-          >
-            {navItems.map((item) => (
+          <div className="flex items-center gap-2.5 shrink-0">
+            {firebaseUser && (
               <button
-                key={item.id}
                 type="button"
-                onClick={() => navigate(item.id)}
-                className={`py-1 text-sm font-medium border-b-2 transition-colors whitespace-nowrap shrink-0 ${
-                  activeNav === item.id
-                    ? 'border-[#0284C7] text-[#0F2740]'
-                    : 'border-transparent text-slate-600 hover:text-[#0F2740]'
-                }`}
+                onClick={() => navigate('level-xp')}
+                className="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-mono font-semibold text-[#0369A1] bg-[#E0F2FE] border border-[#BAE6FD] rounded-lg hover:bg-[#BAE6FD]/60"
+                title={`Level ${myLevelInfo.currentLevel.level}: ${myLevelInfo.currentLevel.name}`}
               >
-                {item.label}
+                <Zap className="w-3.5 h-3.5" />
+                <span>LVL {myLevelInfo.currentLevel.level}</span>
               </button>
-            ))}
-          </nav>
+            )}
 
-          {/* Zone 3: 1 Primary Action */}
-          <div className="flex items-center shrink-0">
+            <button
+              type="button"
+              onClick={() => navigate('notifikasi')}
+              aria-label="Notifikasi"
+              className="relative p-2 rounded-lg text-[#0F2740] bg-white border border-[#CBE0EE] hover:bg-[#FAF6EE]"
+            >
+              <Bell className="w-4 h-4" />
+              {unreadNotifCount > 0 && (
+                <span className="absolute -top-1 -right-1 min-w-[16px] h-4 px-1 rounded-full bg-[#B91C1C] text-white text-[10px] font-mono font-bold flex items-center justify-center">
+                  {unreadNotifCount}
+                </span>
+              )}
+            </button>
+
             {firebaseUser ? (
               <button
                 type="button"
-                onClick={handleSignOut}
-                className="inline-flex items-center gap-2 px-4 py-2 text-xs font-medium text-[#0F2740] bg-white border border-[#CBE0EE] rounded-lg hover:bg-[#FAF6EE] transition-colors whitespace-nowrap shrink-0"
-                title={`Masuk sebagai ${firebaseUser.email} (${isAdmin ? 'Admin' : 'Anggota'})`}
+                onClick={() => navigate('profil')}
+                className="inline-flex items-center gap-2 px-3 py-1.5 text-xs font-medium text-[#0F2740] bg-white border border-[#CBE0EE] rounded-lg hover:bg-[#FAF6EE] max-w-[170px]"
               >
-                <LogOut className="w-3.5 h-3.5 text-[#B91C1C]" />
-                <span>Keluar</span>
+                <UserCircle className="w-4 h-4 text-[#0369A1] shrink-0" />
+                <span className="truncate hidden sm:inline">
+                  {profile?.displayName || firebaseUser.displayName || 'Profil'}
+                </span>
               </button>
             ) : (
               <button
                 type="button"
                 onClick={() => navigate('login')}
-                className="inline-flex items-center gap-2 px-4 py-2 text-xs font-medium text-white bg-[#0369A1] rounded-lg hover:bg-[#075985] transition-colors whitespace-nowrap shrink-0"
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-white bg-[#0369A1] rounded-lg hover:bg-[#075985]"
               >
                 <LogIn className="w-3.5 h-3.5" />
                 <span>Masuk</span>
               </button>
             )}
           </div>
-        </div>
-      </header>
+        </header>
 
-      {/* Main Content Container */}
-      <main className="flex-1 max-w-[1360px] w-full mx-auto px-6 py-8 space-y-10">
+        {/* Main Content Container */}
+        <main className="flex-1 max-w-[1360px] w-full mx-auto px-4 sm:px-6 py-7 space-y-8">
+          {/* Level Up Celebratory Banner */}
+          {levelUpNotice && (
+            <div className="bg-gradient-to-r from-[#0369A1] to-[#0284C7] text-white rounded-2xl p-5 flex flex-wrap items-center justify-between gap-4 shadow-lg">
+              <div className="flex items-center gap-3">
+                <Sparkles className="w-7 h-7 text-[#FDE68A] shrink-0" />
+                <div>
+                  <p className="text-xs font-mono uppercase tracking-wider text-[#BAE6FD]">
+                    Level Up! Level {levelUpNotice.fromLevel} → Level {levelUpNotice.toLevel}
+                  </p>
+                  <p className="text-lg font-semibold">{levelUpNotice.levelName}</p>
+                  {levelUpNotice.rewardLabel && (
+                    <p className="text-xs text-[#E0F2FE]">Hadiah terbuka: {levelUpNotice.rewardLabel}</p>
+                  )}
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setLevelUpNotice(null)}
+                className="px-3 py-1.5 text-xs font-semibold rounded-lg bg-white/15 hover:bg-white/25"
+              >
+                Tutup
+              </button>
+            </div>
+          )}
         {/* Live Overdue Alert Banner if borrower has overdue books */}
         {firebaseUser &&
           myOverdueLoans.length > 0 &&
@@ -2373,6 +4255,34 @@ export default function App() {
                 </div>
               </div>
             </section>
+
+            {/* Phase 2 Featured Highlights: Book of the Week & Quote of the Day */}
+            {(currentBookOfWeek || dailyQuote) && (
+              <div className="space-y-6">
+                <BookOfTheWeekBanner
+                  item={currentBookOfWeek}
+                  book={currentBookOfWeekBook}
+                  rating={
+                    currentBookOfWeekBook
+                      ? ratingSummaryByBookId.get(currentBookOfWeekBook.id)
+                      : undefined
+                  }
+                  onOpenPage={handleOpenBookOfWeek}
+                  onOpenDetail={(book) => setDetailBookId(book.id)}
+                />
+                <QuoteOfTheDayCard
+                  quote={dailyQuote}
+                  isLiked={isDailyQuoteLiked}
+                  displayDate={todayStr}
+                  isScheduledForDate={dailyQuoteMeta.isScheduledForDate}
+                  onToggleLike={handleToggleQuoteLike}
+                  onOpenPage={() => navigate('kutipan')}
+                  onOpenSourceBook={(bookId) => {
+                    if (books.some((b) => b.id === bookId)) setDetailBookId(bookId);
+                  }}
+                />
+              </div>
+            )}
 
             {/* Catalog Advanced Search & Filter Toolbar */}
             <section className="space-y-6">
@@ -2580,6 +4490,8 @@ export default function App() {
               favoriteCount={myFavorites.length}
               activeReservationCount={myActiveReservationCount}
               completedReadingCount={myCompletedReadingCount}
+              joinedChallengeCount={myChallengeParticipants.length}
+              earnedBadgeCount={myUserBadges.length}
               nowMs={nowMs}
               onOpenReader={(loan) => setReaderLoan(loan)}
               onReturnBook={handleReturnBook}
@@ -2631,6 +4543,259 @@ export default function App() {
             onUpdateReadingStatus={handleUpdateReadingStatus}
             onLogReadingSession={handleLogReadingSession}
             onDeleteReadingLog={handleDeleteReadingLog}
+          />
+        )}
+
+        {/* PHASE 2 MEMBER SECTIONS (FITUR 6–10) */}
+        {activeNav === 'rekomendasi' && (
+          <RecommendationsView
+            isSignedIn={Boolean(firebaseUser)}
+            books={books}
+            categories={categories}
+            curatedRecommendations={recommendations}
+            prefs={recommendationPref}
+            favorites={myFavorites}
+            myFavoriteBookIds={myFavoriteBookIds}
+            loans={loans}
+            readingList={myReadingList}
+            readingLogs={myReadingLogs}
+            myReviews={myReviews}
+            ratingSummary={ratingSummaryByBookId}
+            popularity={popularityByBookId}
+            recEvents={recEvents}
+            onSignIn={() => navigate('login')}
+            onOpenDetail={handleOpenRecommendedBook}
+            onToggleFavorite={async (book, source) => {
+              await handleToggleFavorite(book);
+              logRecommendationEvent(book, 'favorite', source);
+            }}
+            onDismissBook={handleDismissRecommendedBook}
+            onResetDismissed={handleResetDismissed}
+            onTogglePreferredCategory={handleTogglePreferredCategory}
+          />
+        )}
+
+        {activeNav === 'challenge' && (
+          <ChallengesView
+            isSignedIn={Boolean(firebaseUser)}
+            isSuspended={isSuspended}
+            challenges={challenges}
+            myParticipants={myChallengeParticipants}
+            readingList={myReadingList}
+            readingLogs={myReadingLogs}
+            participantCounts={challengeParticipantCounts}
+            onSignIn={() => navigate('login')}
+            onJoinChallenge={handleJoinChallenge}
+            onClaimReward={handleClaimChallengeReward}
+            onGoToStats={() => navigate('statistik')}
+          />
+        )}
+
+        {activeNav === 'badge' && (
+          <BadgesView
+            isSignedIn={Boolean(firebaseUser)}
+            badges={badges}
+            myUserBadges={myUserBadges}
+            progressContext={badgeProgressContext}
+            onSignIn={() => navigate('login')}
+          />
+        )}
+
+        {activeNav === 'kutipan' && (
+          <QuotesView
+            quotes={quotes}
+            myQuoteLikes={myQuoteLikes}
+            books={books}
+            onToggleLike={handleToggleQuoteLike}
+            onOpenBookDetail={(book) => setDetailBookId(book.id)}
+          />
+        )}
+
+        {activeNav === 'buku-minggu-ini' && (
+          <BookOfTheWeekView
+            items={bookOfWeeks}
+            books={books}
+            myFavoriteBookIds={myFavoriteBookIds}
+            activeLoanByBookId={activeLoanByBookId}
+            activeReservationByBookId={activeReservationByBookId}
+            ratingSummary={ratingSummaryByBookId}
+            isSuspended={isSuspended}
+            onOpenDetail={(book) => setDetailBookId(book.id)}
+            onBorrowBook={(book) => {
+              if (!firebaseUser) navigate('login');
+              else setBorrowTarget(book);
+            }}
+            onOpenReader={(loan) => setReaderLoan(loan)}
+            onToggleFavorite={handleToggleFavorite}
+            onReserveBook={(book) => {
+              if (!firebaseUser) navigate('login');
+              else setDetailBookId(book.id);
+            }}
+            onSelectArchiveItem={handleOpenBookOfWeek}
+          />
+        )}
+
+        {/* PHASE 3 MEMBER VIEWS */}
+        {activeNav === 'pencarian-lanjutan' && (
+          <section className="space-y-6">
+            <div className="border-b border-[#CBE0EE] pb-4 space-y-1">
+              <p className="text-xs font-mono uppercase tracking-wider text-[#0369A1]">Eksplorasi Katalog</p>
+              <h2 className="text-2xl lg:text-3xl font-semibold text-[#0F2740]">Pencarian Lanjutan</h2>
+            </div>
+            <AdvancedSearchPanel
+              filters={searchFilters}
+              categories={categories}
+              searchSettings={searchSettings}
+              resultCount={filteredBooks.length}
+              isSignedIn={Boolean(firebaseUser)}
+              searchHistory={searchHistory}
+              onChangeFilters={setSearchFilters}
+              onSubmitSearch={handleSubmitSearch}
+              onDeleteHistoryItem={handleDeleteSearchHistoryItem}
+              onClearHistory={handleClearSearchHistory}
+            />
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
+              {filteredBooks.map((book) => (
+                <button
+                  key={book.id}
+                  type="button"
+                  onClick={() => setDetailBookId(book.id)}
+                  className="text-left bg-white border border-[#DCE7EE] rounded-xl p-4 hover:border-[#0284C7] transition-colors space-y-2.5"
+                >
+                  <div className="aspect-[3/4] rounded-lg overflow-hidden bg-[#EFF7FC]">
+                    <BookCoverImage src={book.coverUrl} title={book.title} author={book.author} className="w-full h-full object-cover" />
+                  </div>
+                  <p className="text-sm font-semibold text-[#0F2740] line-clamp-1">{book.title}</p>
+                  <p className="text-xs text-slate-500 truncate">{book.author}</p>
+                </button>
+              ))}
+            </div>
+          </section>
+        )}
+
+        {activeNav === 'rak-buku' && (
+          <PersonalBookshelfView
+            books={books}
+            readingList={myReadingList}
+            favorites={myFavorites}
+            prefs={shelfPrefs}
+            isSignedIn={Boolean(firebaseUser)}
+            onRequireLogin={() => navigate('login')}
+            onUpdateEntry={handleUpdateShelfEntry}
+            onRemoveEntry={handleRemoveShelfEntry}
+            onSavePrefs={handleSaveShelfPrefs}
+            onOpenBookDetail={(book) => setDetailBookId(book.id)}
+          />
+        )}
+
+        {activeNav === 'ulasan-saya' && (
+          <section className="space-y-6">
+            <div className="border-b border-[#CBE0EE] pb-4 space-y-1">
+              <p className="text-xs font-mono uppercase tracking-wider text-[#0369A1]">Suara Pembaca</p>
+              <h2 className="text-2xl lg:text-3xl font-semibold text-[#0F2740]">Ulasan dan Rating</h2>
+            </div>
+            {myReviews.length === 0 ? (
+              <div className="bg-white border border-[#DCE7EE] rounded-xl p-12 text-center space-y-2">
+                <MessageSquare className="w-8 h-8 text-[#0284C7] mx-auto" />
+                <p className="text-sm font-medium text-[#0F2740]">Anda belum menulis ulasan buku.</p>
+                <p className="text-xs text-slate-500">Buka detail buku dari Katalog untuk memberikan rating dan ulasan.</p>
+              </div>
+            ) : (
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                {myReviews.map((rev) => (
+                  <div key={rev.id} className="bg-white border border-[#DCE7EE] rounded-xl p-5 space-y-2">
+                    <div className="flex items-center justify-between gap-2">
+                      <p className="font-semibold text-sm text-[#0F2740]">{rev.bookTitle}</p>
+                      <span className="inline-flex items-center gap-1 text-xs font-mono font-semibold text-amber-600">
+                        <Star className="w-3.5 h-3.5 fill-amber-400 text-amber-400" />
+                        {rev.rating}/5
+                      </span>
+                    </div>
+                    <p className="text-xs text-slate-600">{rev.comment}</p>
+                  </div>
+                ))}
+              </div>
+            )}
+          </section>
+        )}
+
+        {activeNav === 'kuis' && (
+          <QuizView
+            quizzes={quizzes}
+            books={books}
+            myAttempts={myQuizAttempts}
+            isSignedIn={Boolean(firebaseUser)}
+            isSuspended={isSuspended}
+            onRequireLogin={() => navigate('login')}
+            onSubmitQuiz={handleSubmitQuiz}
+            onOpenBookDetail={(book) => setDetailBookId(book.id)}
+          />
+        )}
+
+        {activeNav === 'quest' && (
+          <QuestView
+            quests={quests}
+            myParticipants={myQuestParticipants}
+            progressCtx={questProgressCtx}
+            isSignedIn={Boolean(firebaseUser)}
+            isSuspended={isSuspended}
+            onRequireLogin={() => navigate('login')}
+            onJoinQuest={handleJoinQuest}
+            onClaimQuest={handleClaimQuest}
+          />
+        )}
+
+        {activeNav === 'level-xp' && (
+          <LevelXpView
+            totalXp={myTotalXp}
+            levels={levels}
+            xpRules={xpRules}
+            transactions={myXpTransactions}
+            isSignedIn={Boolean(firebaseUser)}
+            onRequireLogin={() => navigate('login')}
+            onGoToRoom={() => navigate('reading-room')}
+          />
+        )}
+
+        {activeNav === 'achievement' && (
+          <BadgesView
+            isSignedIn={Boolean(firebaseUser)}
+            badges={badges}
+            myUserBadges={myUserBadges}
+            progressContext={badgeProgressContext}
+            onSignIn={() => navigate('login')}
+          />
+        )}
+
+        {activeNav === 'reading-room' && (
+          <MyReadingRoomView
+            ownerName={profile?.displayName || firebaseUser?.displayName || 'Pembaca'}
+            currentLevel={myLevelInfo.currentLevel.level}
+            decorations={roomDecorations}
+            themes={roomThemes}
+            inventory={memberInventory}
+            earnedBadgeIds={earnedBadgeIds}
+            savedRoom={myRoom}
+            isSignedIn={Boolean(firebaseUser)}
+            onRequireLogin={() => navigate('login')}
+            onSaveRoom={handleSaveRoom}
+          />
+        )}
+
+        {activeNav === 'explorer-3d' && (
+          <LibraryExplorer3DView
+            books={books}
+            onOpenBookDetail={(book) => setDetailBookId(book.id)}
+            onVisited={() => {
+              if (!explored3d) {
+                setExplored3d(true);
+                try {
+                  localStorage.setItem('tatanglib_explored_3d', '1');
+                } catch {
+                  // ignore
+                }
+              }
+            }}
           />
         )}
 
@@ -2835,8 +5000,8 @@ export default function App() {
           />
         )}
 
-        {/* SECTION 5: PROFIL */}
-        {activeNav === 'profil' &&
+        {/* SECTION 5: PROFIL & PENGATURAN */}
+        {(activeNav === 'profil' || activeNav === 'pengaturan') &&
           (firebaseUser ? (
             <ProfileView
               firebaseUser={firebaseUser}
@@ -2872,6 +5037,14 @@ export default function App() {
               searchAnalytics={searchAnalytics}
               readingList={readingList}
               readingLogs={readingLogs}
+              recommendations={recommendations}
+              recEvents={recEvents}
+              challenges={rawChallenges}
+              challengeParticipants={challengeParticipants}
+              badges={rawBadges}
+              userBadges={userBadges}
+              quotes={rawQuotes}
+              bookOfWeeks={rawBookOfWeeks}
               onCreateBook={handleCreateBook}
               onUpdateBook={handleUpdateBook}
               onUpdateBookCopies={handleUpdateBookCopies}
@@ -2888,6 +5061,57 @@ export default function App() {
               onSaveCategory={handleSaveCategory}
               onDeleteCategory={handleDeleteCategory}
               onSaveSearchSettings={handleSaveSearchSettings}
+              onSaveRecommendation={handleSaveRecommendation}
+              onDeleteRecommendation={handleDeleteRecommendation}
+              onToggleRecommendation={handleToggleRecommendation}
+              onSaveChallenge={handleSaveChallenge}
+              onDeleteChallenge={handleDeleteChallenge}
+              onToggleArchiveChallenge={handleToggleArchiveChallenge}
+              onToggleActiveChallenge={handleToggleActiveChallenge}
+              onSeedDefaultChallenges={handleSeedDefaultChallenges}
+              onSaveBadge={handleSaveBadge}
+              onDeleteBadge={handleDeleteBadge}
+              onToggleBadge={handleToggleBadge}
+              onSeedDefaultBadges={handleSeedDefaultBadges}
+              onSaveQuote={handleSaveQuote}
+              onDeleteQuote={handleDeleteQuote}
+              onToggleQuote={handleToggleQuote}
+              onSeedDefaultQuotes={handleSeedDefaultQuotes}
+              onSaveBookOfWeek={handleSaveBookOfWeek}
+              onDeleteBookOfWeek={handleDeleteBookOfWeek}
+              onToggleBookOfWeek={handleToggleBookOfWeek}
+              onSeedDefaultBookOfWeek={handleSeedDefaultBookOfWeek}
+              activeTab={adminTab}
+              onTabChange={setAdminTab}
+              quizzes={rawQuizzes}
+              quizAttempts={quizAttempts}
+              quests={rawQuests}
+              questParticipants={questParticipants}
+              levels={levels}
+              xpRules={xpRules}
+              xpTransactions={xpTransactions}
+              roomDecorations={roomDecorations}
+              roomThemes={roomThemes}
+              memberRooms={memberRooms}
+              shelfConfig={shelfConfig}
+              activityLogs={activityLogs}
+              onSaveQuiz={handleSaveQuiz}
+              onDeleteQuiz={handleDeleteQuiz}
+              onToggleQuiz={handleToggleQuiz}
+              onSeedDefaultQuizzes={handleSeedDefaultQuizzes}
+              onSaveQuest={handleSaveQuest}
+              onDeleteQuest={handleDeleteQuest}
+              onToggleQuest={handleToggleQuest}
+              onSeedDefaultQuests={handleSeedDefaultQuests}
+              onSaveLevel={handleSaveLevel}
+              onSaveXpRule={handleSaveXpRule}
+              onAdjustMemberXp={handleAdjustMemberXp}
+              onSaveDecoration={handleSaveDecoration}
+              onDeleteDecoration={handleDeleteDecoration}
+              onToggleDecoration={handleToggleDecoration}
+              onSaveTheme={handleSaveTheme}
+              onSaveShelfConfig={handleSaveShelfConfig}
+              onOpenMemberProfile={() => navigate('profil')}
               onGoToAdminLogin={() => navigate('admin-login')}
             />
           ))}
@@ -2930,6 +5154,41 @@ export default function App() {
             </button>
             <button
               type="button"
+              onClick={() => navigate('rekomendasi')}
+              className="hover:text-[#0369A1] transition-colors"
+            >
+              Rekomendasi
+            </button>
+            <button
+              type="button"
+              onClick={() => navigate('challenge')}
+              className="hover:text-[#0369A1] transition-colors"
+            >
+              Challenge
+            </button>
+            <button
+              type="button"
+              onClick={() => navigate('badge')}
+              className="hover:text-[#0369A1] transition-colors"
+            >
+              Badge
+            </button>
+            <button
+              type="button"
+              onClick={() => navigate('kutipan')}
+              className="hover:text-[#0369A1] transition-colors"
+            >
+              Kutipan
+            </button>
+            <button
+              type="button"
+              onClick={() => navigate('buku-minggu-ini')}
+              className="hover:text-[#0369A1] transition-colors"
+            >
+              Book of Week
+            </button>
+            <button
+              type="button"
               onClick={() => navigate('pinjaman')}
               className="hover:text-[#0369A1] transition-colors"
             >
@@ -2952,6 +5211,7 @@ export default function App() {
           </div>
         </div>
       </footer>
+      </div>
 
       {/* Book Detail Modal (Favorites, Reservations, Reading Shelf, Reviews) */}
       <BookDetailModal
@@ -2987,6 +5247,11 @@ export default function App() {
         onSaveReview={handleSaveReview}
         onDeleteReview={handleDeleteReview}
         onReportReview={handleReportReview}
+        similarBooks={detailSimilarBooks}
+        onSelectSimilarBook={(similar) => {
+          logRecommendationEvent(similar, 'open', 'similar');
+          setDetailBookId(similar.id);
+        }}
       />
 
       {/* Borrow Confirmation Modal */}
