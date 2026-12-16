@@ -310,19 +310,19 @@ export function AdminDashboard({
 
   if (!isAdmin) {
     return (
-      <section className="max-w-2xl mx-auto bg-white border border-stone-200 rounded-xl p-10 text-center space-y-5">
-        <Lock className="w-8 h-8 text-stone-500 mx-auto" />
+      <section className="max-w-2xl mx-auto bg-white border border-[#DCE7EE] rounded-xl p-10 text-center space-y-5">
+        <Lock className="w-8 h-8 text-[#0284C7] mx-auto" />
         <div className="space-y-2">
-          <h2 className="text-2xl font-semibold text-stone-900">Akses Khusus Administrator</h2>
-          <p className="text-sm text-stone-600 leading-relaxed">
-            Halaman manajemen koleksi, unggah PDF, akun anggota, dan statistik aktivitas hanya dapat diakses oleh administrator yang telah terverifikasi.
+          <h2 className="text-2xl font-semibold text-[#0F2740]">Akses Khusus Administrator</h2>
+          <p className="text-sm text-slate-600 leading-relaxed">
+            Halaman manajemen koleksi, unggah PDF, akun anggota, dan statistik aktivitas Tatang Lib hanya dapat diakses oleh administrator yang telah terverifikasi.
           </p>
         </div>
         {!firebaseUser && (
           <button
             type="button"
             onClick={onGoToAdminLogin}
-            className="inline-flex items-center gap-2 px-5 py-2.5 text-sm font-medium text-white bg-stone-900 rounded-lg hover:bg-stone-800 transition-colors"
+            className="inline-flex items-center gap-2 px-5 py-2.5 text-sm font-medium text-white bg-[#0F2740] rounded-lg hover:bg-[#193A5C] transition-colors"
           >
             <ShieldCheck className="w-4 h-4" />
             Masuk Portal Admin
@@ -484,22 +484,22 @@ export function AdminDashboard({
   return (
     <section className="space-y-8">
       {/* Admin Summary Header */}
-      <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-6 border-b border-stone-200 pb-6">
+      <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-6 border-b border-[#CBE0EE] pb-6">
         <div className="space-y-1.5">
-          <p className="text-xs font-mono uppercase tracking-wider text-stone-500">
-            Konsol Kurator &amp; Sirkulasi
+          <p className="text-xs font-mono uppercase tracking-wider text-[#0369A1]">
+            Konsol Kurator &amp; Sirkulasi · Tatang Lib
           </p>
-          <h2 className="text-2xl lg:text-3xl font-semibold text-stone-900">
+          <h2 className="text-2xl lg:text-3xl font-semibold text-[#0F2740]">
             Dashboard Admin Perpustakaan
           </h2>
-          <p className="text-sm text-stone-600">
+          <p className="text-sm text-slate-600">
             Kelola koleksi digital PDF, akun anggota, pemantauan keterlambatan, dan aktivitas perpustakaan.
           </p>
           {serverCheck.checked && (
-            <p className="text-xs text-stone-500 flex items-center gap-1.5 pt-1">
+            <p className="text-xs text-slate-500 flex items-center gap-1.5 pt-1">
               <ShieldCheck
                 className={`w-3.5 h-3.5 ${
-                  serverCheck.authorized ? 'text-emerald-700' : 'text-amber-700'
+                  serverCheck.authorized ? 'text-emerald-700' : 'text-[#0284C7]'
                 }`}
               />
               {serverCheck.authorized
@@ -510,30 +510,30 @@ export function AdminDashboard({
         </div>
 
         {/* Tabular Summary Strip */}
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-5 bg-white border border-stone-200 rounded-xl px-5 py-3.5 shrink-0">
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-5 bg-white border border-[#DCE7EE] rounded-xl px-5 py-3.5 shrink-0">
           <div>
-            <p className="text-xs text-stone-500">Koleksi</p>
-            <p className="text-xl font-semibold font-mono tabular-nums text-stone-900">
+            <p className="text-xs text-slate-500">Koleksi</p>
+            <p className="text-xl font-semibold font-mono tabular-nums text-[#0F2740]">
               {books.length}
             </p>
           </div>
-          <div className="sm:border-l border-stone-200 sm:pl-4">
-            <p className="text-xs text-stone-500">Anggota</p>
-            <p className="text-xl font-semibold font-mono tabular-nums text-stone-900">
+          <div className="sm:border-l border-[#DCE7EE] sm:pl-4">
+            <p className="text-xs text-slate-500">Anggota</p>
+            <p className="text-xl font-semibold font-mono tabular-nums text-[#0F2740]">
               {members.length}
             </p>
           </div>
-          <div className="sm:border-l border-stone-200 sm:pl-4">
-            <p className="text-xs text-stone-500">Dipinjam</p>
-            <p className="text-xl font-semibold font-mono tabular-nums text-stone-900">
+          <div className="sm:border-l border-[#DCE7EE] sm:pl-4">
+            <p className="text-xs text-slate-500">Dipinjam</p>
+            <p className="text-xl font-semibold font-mono tabular-nums text-[#0369A1]">
               {activeLoanCount}
             </p>
           </div>
-          <div className="sm:border-l border-stone-200 sm:pl-4">
-            <p className="text-xs text-stone-500">Terlambat</p>
+          <div className="sm:border-l border-[#DCE7EE] sm:pl-4">
+            <p className="text-xs text-slate-500">Terlambat</p>
             <p
               className={`text-xl font-semibold font-mono tabular-nums ${
-                overdueCount > 0 ? 'text-red-700' : 'text-stone-900'
+                overdueCount > 0 ? 'text-[#B91C1C]' : 'text-[#0F2740]'
               }`}
             >
               {overdueCount}
@@ -543,7 +543,7 @@ export function AdminDashboard({
       </div>
 
       {/* Sub-navigation Tabs */}
-      <div className="flex flex-wrap items-center gap-1 p-1 bg-stone-100 border border-stone-200 rounded-lg w-fit">
+      <div className="flex flex-wrap items-center gap-1 p-1 bg-[#E0F2FE]/80 border border-[#CBE0EE] rounded-lg w-fit">
         {(
           [
             { id: 'aktivitas', label: 'Ringkasan & Aktivitas' },
@@ -559,8 +559,8 @@ export function AdminDashboard({
             onClick={() => setActiveTab(tab.id)}
             className={`px-3.5 py-2 text-xs font-medium rounded-md transition-colors whitespace-nowrap ${
               activeTab === tab.id
-                ? 'bg-white text-stone-900 shadow-xs'
-                : 'text-stone-600 hover:text-stone-900'
+                ? 'bg-white text-[#0F2740] shadow-xs'
+                : 'text-slate-600 hover:text-[#0F2740]'
             }`}
           >
             {tab.label}
@@ -572,73 +572,73 @@ export function AdminDashboard({
       {activeTab === 'aktivitas' && (
         <div className="space-y-6">
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-            <div className="bg-white border border-stone-200 rounded-xl p-5 space-y-1">
-              <p className="text-xs text-stone-500">Total Salinan Digital</p>
-              <p className="text-2xl font-semibold font-mono tabular-nums text-stone-900">
+            <div className="bg-white border border-[#DCE7EE] rounded-xl p-5 space-y-1">
+              <p className="text-xs text-slate-500">Total Salinan Digital</p>
+              <p className="text-2xl font-semibold font-mono tabular-nums text-[#0F2740]">
                 {availableCopies} / {totalCatalogCopies}
               </p>
-              <p className="text-[11px] text-stone-500">Tersedia untuk dipinjam</p>
+              <p className="text-[11px] text-slate-500">Tersedia untuk dipinjam</p>
             </div>
-            <div className="bg-white border border-stone-200 rounded-xl p-5 space-y-1">
-              <p className="text-xs text-stone-500">Anggota Aktif</p>
-              <p className="text-2xl font-semibold font-mono tabular-nums text-stone-900">
+            <div className="bg-white border border-[#DCE7EE] rounded-xl p-5 space-y-1">
+              <p className="text-xs text-slate-500">Anggota Aktif</p>
+              <p className="text-2xl font-semibold font-mono tabular-nums text-[#0F2740]">
                 {activeMemberCount}
               </p>
-              <p className="text-[11px] text-stone-500">
+              <p className="text-[11px] text-slate-500">
                 {suspendedMemberCount} ditangguhkan
               </p>
             </div>
-            <div className="bg-white border border-stone-200 rounded-xl p-5 space-y-1">
-              <p className="text-xs text-stone-500">Total Pengembalian</p>
-              <p className="text-2xl font-semibold font-mono tabular-nums text-stone-900">
+            <div className="bg-white border border-[#DCE7EE] rounded-xl p-5 space-y-1">
+              <p className="text-xs text-slate-500">Total Pengembalian</p>
+              <p className="text-2xl font-semibold font-mono tabular-nums text-[#0F2740]">
                 {returnedLoanCount}
               </p>
-              <p className="text-[11px] text-stone-500">Sirkulasi selesai</p>
+              <p className="text-[11px] text-slate-500">Sirkulasi selesai</p>
             </div>
-            <div className="bg-white border border-stone-200 rounded-xl p-5 space-y-1">
-              <p className="text-xs text-stone-500">Notifikasi Terkirim</p>
-              <p className="text-2xl font-semibold font-mono tabular-nums text-stone-900">
+            <div className="bg-white border border-[#DCE7EE] rounded-xl p-5 space-y-1">
+              <p className="text-xs text-slate-500">Notifikasi Terkirim</p>
+              <p className="text-2xl font-semibold font-mono tabular-nums text-[#0F2740]">
                 {notifications.length}
               </p>
-              <p className="text-[11px] text-stone-500">Otomatis &amp; pengingat admin</p>
+              <p className="text-[11px] text-slate-500">Otomatis &amp; pengingat admin</p>
             </div>
           </div>
 
-          <div className="bg-white border border-stone-200 rounded-xl overflow-hidden">
-            <div className="px-6 py-4 border-b border-stone-200 flex items-center justify-between">
+          <div className="bg-white border border-[#DCE7EE] rounded-xl overflow-hidden">
+            <div className="px-6 py-4 border-b border-[#DCE7EE] bg-[#EFF7FC]/60 flex items-center justify-between">
               <div className="flex items-center gap-2">
-                <Activity className="w-4 h-4 text-[#9A3412]" />
-                <h3 className="text-base font-semibold text-stone-900">
+                <Activity className="w-4 h-4 text-[#0284C7]" />
+                <h3 className="text-base font-semibold text-[#0F2740]">
                   Aktivitas Perpustakaan Terbaru
                 </h3>
               </div>
-              <span className="text-xs font-mono tabular-nums text-stone-500">
+              <span className="text-xs font-mono tabular-nums text-slate-500">
                 {activityFeed.length} peristiwa
               </span>
             </div>
 
             {activityFeed.length === 0 ? (
               <div className="p-10 text-center space-y-1.5">
-                <BookOpen className="w-6 h-6 text-stone-400 mx-auto" />
-                <p className="text-sm font-medium text-stone-900">Belum ada aktivitas tercatat</p>
-                <p className="text-xs text-stone-500">
+                <BookOpen className="w-6 h-6 text-[#7DD3FC] mx-auto" />
+                <p className="text-sm font-medium text-[#0F2740]">Belum ada aktivitas tercatat</p>
+                <p className="text-xs text-slate-500">
                   Aktivitas peminjaman, pengembalian, registrasi anggota, dan notifikasi akan tampil di sini.
                 </p>
               </div>
             ) : (
-              <ul className="divide-y divide-stone-200">
+              <ul className="divide-y divide-[#EBF2F7]">
                 {activityFeed.map((item) => (
                   <li
                     key={item.id}
-                    className="px-6 py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-sm hover:bg-stone-50/70 transition-colors"
+                    className="px-6 py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-sm hover:bg-[#EFF7FC]/50 transition-colors"
                   >
                     <div className="min-w-0">
-                      <p className="text-stone-900 font-medium truncate">{item.text}</p>
-                      <p className="text-xs text-stone-500">
+                      <p className="text-[#0F2740] font-medium truncate">{item.text}</p>
+                      <p className="text-xs text-slate-500">
                         {item.kind} · {item.meta}
                       </p>
                     </div>
-                    <span className="text-xs font-mono tabular-nums text-stone-500 whitespace-nowrap shrink-0">
+                    <span className="text-xs font-mono tabular-nums text-slate-500 whitespace-nowrap shrink-0">
                       {formatTanggalId(item.timeMs, true)}
                     </span>
                   </li>
@@ -653,31 +653,31 @@ export function AdminDashboard({
       {activeTab === 'upload' && (
         <form
           onSubmit={handleUploadSubmit}
-          className="bg-white border border-stone-200 rounded-xl p-6 lg:p-8 space-y-6"
+          className="bg-white border border-[#DCE7EE] rounded-xl p-6 lg:p-8 space-y-6"
         >
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
             <div className="lg:col-span-5 space-y-6">
               <div className="space-y-2">
-                <label className="block text-sm font-semibold text-stone-900">
+                <label className="block text-sm font-semibold text-[#0F2740]">
                   Berkas Dokumen PDF
                 </label>
-                <label className="flex flex-col items-center justify-center border-2 border-dashed border-stone-300 hover:border-[#9A3412] rounded-xl p-6 text-center cursor-pointer bg-[#FBF9F5] transition-colors">
-                  <Upload className="w-7 h-7 text-[#9A3412] mb-2" />
+                <label className="flex flex-col items-center justify-center border-2 border-dashed border-[#93C5E8] hover:border-[#0284C7] rounded-xl p-6 text-center cursor-pointer bg-[#EFF7FC]/70 transition-colors">
+                  <Upload className="w-7 h-7 text-[#0284C7] mb-2" />
                   {pdfFile ? (
                     <div className="space-y-1">
-                      <p className="text-sm font-medium text-stone-900 break-all">
+                      <p className="text-sm font-medium text-[#0F2740] break-all">
                         {pdfFile.name}
                       </p>
-                      <p className="text-xs font-mono tabular-nums text-stone-500">
+                      <p className="text-xs font-mono tabular-nums text-slate-500">
                         {formatUkuranFile(pdfFile.size)} · Klik untuk mengganti file
                       </p>
                     </div>
                   ) : (
                     <div className="space-y-1">
-                      <p className="text-sm font-medium text-stone-800">
+                      <p className="text-sm font-medium text-[#0F2740]">
                         Pilih file PDF dari komputer Anda
                       </p>
-                      <p className="text-xs text-stone-500">
+                      <p className="text-xs text-slate-500">
                         Format .pdf · Maksimal 25 MB · Jumlah halaman terdeteksi otomatis
                       </p>
                     </div>
@@ -692,7 +692,7 @@ export function AdminDashboard({
               </div>
 
               <div className="space-y-2.5">
-                <label className="block text-sm font-semibold text-stone-900">
+                <label className="block text-sm font-semibold text-[#0F2740]">
                   Pilih Sampul Edisi
                 </label>
                 <div className="grid grid-cols-2 gap-3">
@@ -705,16 +705,16 @@ export function AdminDashboard({
                         onClick={() => setCoverUrl(preset.url)}
                         className={`flex items-center gap-2.5 p-2 rounded-lg border text-left transition-colors ${
                           selected
-                            ? 'border-[#9A3412] bg-[#FAF5EF] ring-1 ring-[#9A3412]'
-                            : 'border-stone-200 hover:border-stone-300'
+                            ? 'border-[#0284C7] bg-[#EFF7FC] ring-1 ring-[#0284C7]'
+                            : 'border-[#DCE7EE] hover:border-[#93C5E8]'
                         }`}
                       >
                         <img
                           src={preset.url}
                           alt={preset.label}
-                          className="w-10 h-14 object-cover rounded border border-stone-200 shrink-0"
+                          className="w-10 h-14 object-cover rounded border border-[#DCE7EE] shrink-0"
                         />
-                        <span className="text-xs font-medium text-stone-800 leading-snug">
+                        <span className="text-xs font-medium text-[#0F2740] leading-snug">
                           {preset.label}
                         </span>
                       </button>
@@ -727,7 +727,7 @@ export function AdminDashboard({
             <div className="lg:col-span-7 space-y-4">
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div className="sm:col-span-2 space-y-1.5">
-                  <label htmlFor="book-title" className="block text-xs font-medium text-stone-700">
+                  <label htmlFor="book-title" className="block text-xs font-medium text-[#0F2740]">
                     Judul Buku
                   </label>
                   <input
@@ -738,12 +738,12 @@ export function AdminDashboard({
                     value={title}
                     onChange={(e) => setTitle(e.target.value)}
                     placeholder="Contoh: Pengantar Sistem Terdistribusi"
-                    className="w-full px-3.5 py-2.5 text-sm bg-white border border-stone-300 rounded-lg focus:outline-none focus:border-[#9A3412]"
+                    className="w-full px-3.5 py-2.5 text-sm bg-white border border-[#CBE0EE] rounded-lg focus:outline-none focus:border-[#0284C7] focus:ring-2 focus:ring-[#0284C7]/15"
                   />
                 </div>
 
                 <div className="space-y-1.5">
-                  <label htmlFor="book-author" className="block text-xs font-medium text-stone-700">
+                  <label htmlFor="book-author" className="block text-xs font-medium text-[#0F2740]">
                     Penulis / Kurator
                   </label>
                   <input
@@ -754,19 +754,19 @@ export function AdminDashboard({
                     value={author}
                     onChange={(e) => setAuthor(e.target.value)}
                     placeholder="Contoh: Dr. Andi Nugroho"
-                    className="w-full px-3.5 py-2.5 text-sm bg-white border border-stone-300 rounded-lg focus:outline-none focus:border-[#9A3412]"
+                    className="w-full px-3.5 py-2.5 text-sm bg-white border border-[#CBE0EE] rounded-lg focus:outline-none focus:border-[#0284C7] focus:ring-2 focus:ring-[#0284C7]/15"
                   />
                 </div>
 
                 <div className="space-y-1.5">
-                  <label htmlFor="book-cat" className="block text-xs font-medium text-stone-700">
+                  <label htmlFor="book-cat" className="block text-xs font-medium text-[#0F2740]">
                     Kategori Koleksi
                   </label>
                   <select
                     id="book-cat"
                     value={category}
                     onChange={(e) => setCategory(e.target.value)}
-                    className="w-full px-3.5 py-2.5 text-sm bg-white border border-stone-300 rounded-lg focus:outline-none focus:border-[#9A3412]"
+                    className="w-full px-3.5 py-2.5 text-sm bg-white border border-[#CBE0EE] rounded-lg focus:outline-none focus:border-[#0284C7] focus:ring-2 focus:ring-[#0284C7]/15"
                   >
                     {CATEGORIES.map((c) => (
                       <option key={c} value={c}>
@@ -777,7 +777,7 @@ export function AdminDashboard({
                 </div>
 
                 <div className="space-y-1.5">
-                  <label htmlFor="book-isbn" className="block text-xs font-medium text-stone-700">
+                  <label htmlFor="book-isbn" className="block text-xs font-medium text-[#0F2740]">
                     ISBN
                   </label>
                   <input
@@ -786,13 +786,13 @@ export function AdminDashboard({
                     maxLength={40}
                     value={isbn}
                     onChange={(e) => setIsbn(e.target.value)}
-                    className="w-full px-3.5 py-2.5 text-sm font-mono bg-white border border-stone-300 rounded-lg focus:outline-none focus:border-[#9A3412]"
+                    className="w-full px-3.5 py-2.5 text-sm font-mono bg-white border border-[#CBE0EE] rounded-lg focus:outline-none focus:border-[#0284C7] focus:ring-2 focus:ring-[#0284C7]/15"
                   />
                 </div>
 
                 <div className="grid grid-cols-2 gap-3">
                   <div className="space-y-1.5">
-                    <label htmlFor="book-year" className="block text-xs font-medium text-stone-700">
+                    <label htmlFor="book-year" className="block text-xs font-medium text-[#0F2740]">
                       Tahun
                     </label>
                     <input
@@ -802,11 +802,11 @@ export function AdminDashboard({
                       max={2100}
                       value={year}
                       onChange={(e) => setYear(Number(e.target.value))}
-                      className="w-full px-3 py-2.5 text-sm font-mono tabular-nums bg-white border border-stone-300 rounded-lg focus:outline-none focus:border-[#9A3412]"
+                      className="w-full px-3 py-2.5 text-sm font-mono tabular-nums bg-white border border-[#CBE0EE] rounded-lg focus:outline-none focus:border-[#0284C7] focus:ring-2 focus:ring-[#0284C7]/15"
                     />
                   </div>
                   <div className="space-y-1.5">
-                    <label htmlFor="book-copies" className="block text-xs font-medium text-stone-700">
+                    <label htmlFor="book-copies" className="block text-xs font-medium text-[#0F2740]">
                       Salinan
                     </label>
                     <input
@@ -816,13 +816,13 @@ export function AdminDashboard({
                       max={500}
                       value={totalCopies}
                       onChange={(e) => setTotalCopies(Number(e.target.value))}
-                      className="w-full px-3 py-2.5 text-sm font-mono tabular-nums bg-white border border-stone-300 rounded-lg focus:outline-none focus:border-[#9A3412]"
+                      className="w-full px-3 py-2.5 text-sm font-mono tabular-nums bg-white border border-[#CBE0EE] rounded-lg focus:outline-none focus:border-[#0284C7] focus:ring-2 focus:ring-[#0284C7]/15"
                     />
                   </div>
                 </div>
 
                 <div className="sm:col-span-2 space-y-1.5">
-                  <label htmlFor="book-synopsis" className="block text-xs font-medium text-stone-700">
+                  <label htmlFor="book-synopsis" className="block text-xs font-medium text-[#0F2740]">
                     Sinopsis Ringkas
                   </label>
                   <textarea
@@ -833,7 +833,7 @@ export function AdminDashboard({
                     value={synopsis}
                     onChange={(e) => setSynopsis(e.target.value)}
                     placeholder="Jelaskan pokok bahasan buku agar peminjam mudah menemukan referensi ini..."
-                    className="w-full px-3.5 py-2.5 text-sm bg-white border border-stone-300 rounded-lg focus:outline-none focus:border-[#9A3412]"
+                    className="w-full px-3.5 py-2.5 text-sm bg-white border border-[#CBE0EE] rounded-lg focus:outline-none focus:border-[#0284C7] focus:ring-2 focus:ring-[#0284C7]/15"
                   />
                 </div>
               </div>
@@ -849,7 +849,7 @@ export function AdminDashboard({
                   {uploadStatus.type === 'ok' ? (
                     <CheckCircle2 className="w-4 h-4 text-emerald-700 shrink-0" />
                   ) : (
-                    <AlertTriangle className="w-4 h-4 text-red-700 shrink-0" />
+                    <AlertTriangle className="w-4 h-4 text-[#B91C1C] shrink-0" />
                   )}
                   <span>{uploadStatus.text}</span>
                 </div>
@@ -859,7 +859,7 @@ export function AdminDashboard({
                 <button
                   type="submit"
                   disabled={uploading}
-                  className="inline-flex items-center gap-2 px-5 py-2.5 text-sm font-medium bg-[#9A3412] text-white rounded-lg hover:bg-[#7C2D12] disabled:opacity-50 transition-colors whitespace-nowrap"
+                  className="inline-flex items-center gap-2 px-5 py-2.5 text-sm font-medium bg-[#0369A1] text-white rounded-lg hover:bg-[#075985] disabled:opacity-50 transition-colors whitespace-nowrap"
                 >
                   <Plus className="w-4 h-4" />
                   {uploading ? 'Mengunggah PDF...' : 'Unggah & Terbitkan ke Katalog'}
@@ -872,19 +872,19 @@ export function AdminDashboard({
 
       {/* TAB 2: KATALOG MANAGEMENT */}
       {activeTab === 'katalog' && (
-        <div className="bg-white border border-stone-200 rounded-xl overflow-hidden">
-          <div className="p-4 border-b border-stone-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div className="bg-white border border-[#DCE7EE] rounded-xl overflow-hidden">
+          <div className="p-4 border-b border-[#DCE7EE] bg-[#EFF7FC]/50 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div className="relative max-w-sm w-full">
-              <Search className="w-4 h-4 text-stone-400 absolute left-3 top-1/2 -translate-y-1/2" />
+              <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
               <input
                 type="search"
                 value={bookSearch}
                 onChange={(e) => setBookSearch(e.target.value)}
                 placeholder="Cari judul, penulis, atau kategori..."
-                className="w-full pl-9 pr-3 py-2 text-sm border border-stone-200 rounded-lg focus:outline-none focus:border-[#9A3412]"
+                className="w-full pl-9 pr-3 py-2 text-sm bg-white border border-[#CBE0EE] rounded-lg focus:outline-none focus:border-[#0284C7]"
               />
             </div>
-            <span className="text-xs font-mono tabular-nums text-stone-500">
+            <span className="text-xs font-mono tabular-nums text-slate-500">
               Menampilkan {filteredBooks.length} buku
             </span>
           </div>
@@ -892,7 +892,7 @@ export function AdminDashboard({
           <div className="overflow-x-auto">
             <table className="w-full text-left border-collapse">
               <thead>
-                <tr className="border-b border-stone-200 bg-stone-50 text-xs font-medium text-stone-600">
+                <tr className="border-b border-[#DCE7EE] bg-[#F5FAFD] text-xs font-medium text-[#0F2740]">
                   <th className="py-3 px-4">Judul &amp; Penulis</th>
                   <th className="py-3 px-4">Kategori</th>
                   <th className="py-3 px-4">Berkas PDF</th>
@@ -901,24 +901,24 @@ export function AdminDashboard({
                   <th className="py-3 px-4 text-right">Kelola</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-stone-200 text-sm">
+              <tbody className="divide-y divide-[#EBF2F7] text-sm">
                 {filteredBooks.map((book) => (
-                  <tr key={book.id} className="hover:bg-stone-50/80 transition-colors">
+                  <tr key={book.id} className="hover:bg-[#EFF7FC]/50 transition-colors">
                     <td className="py-3 px-4">
-                      <p className="font-medium text-stone-900">{book.title}</p>
-                      <p className="text-xs text-stone-500">{book.author}</p>
+                      <p className="font-medium text-[#0F2740]">{book.title}</p>
+                      <p className="text-xs text-slate-500">{book.author}</p>
                     </td>
-                    <td className="py-3 px-4 text-stone-700 whitespace-nowrap">{book.category}</td>
+                    <td className="py-3 px-4 text-slate-700 whitespace-nowrap">{book.category}</td>
                     <td className="py-3 px-4">
-                      <div className="flex items-center gap-1.5 text-xs font-mono text-stone-600">
-                        <FileText className="w-3.5 h-3.5 text-stone-400 shrink-0" />
+                      <div className="flex items-center gap-1.5 text-xs font-mono text-slate-600">
+                        <FileText className="w-3.5 h-3.5 text-[#0284C7] shrink-0" />
                         <span className="truncate max-w-[160px]">{book.pdfFileName}</span>
                       </div>
                     </td>
-                    <td className="py-3 px-4 text-right font-mono tabular-nums text-stone-700">
+                    <td className="py-3 px-4 text-right font-mono tabular-nums text-slate-700">
                       {book.pageCount}
                     </td>
-                    <td className="py-3 px-4 text-right font-mono tabular-nums text-stone-900">
+                    <td className="py-3 px-4 text-right font-mono tabular-nums text-[#0F2740]">
                       {book.availableCopies} / {book.totalCopies}
                     </td>
                     <td className="py-3 px-4 text-right whitespace-nowrap">
@@ -928,14 +928,14 @@ export function AdminDashboard({
                           onClick={() => openEditBook(book)}
                           aria-label={`Edit ${book.title}`}
                           title="Edit metadata buku"
-                          className="p-1.5 text-stone-700 hover:bg-stone-100 rounded transition-colors"
+                          className="p-1.5 text-[#0369A1] hover:bg-[#E0F2FE] rounded transition-colors"
                         >
                           <Edit3 className="w-4 h-4" />
                         </button>
                         <button
                           type="button"
                           onClick={() => onUpdateBookCopies(book, 1)}
-                          className="px-2 py-1 text-xs font-mono border border-stone-200 rounded hover:bg-stone-100"
+                          className="px-2 py-1 text-xs font-mono border border-[#CBE0EE] rounded hover:bg-[#EFF7FC]"
                           title="Tambah 1 salinan"
                         >
                           +1
@@ -944,7 +944,7 @@ export function AdminDashboard({
                           type="button"
                           onClick={() => onUpdateBookCopies(book, -1)}
                           disabled={book.totalCopies <= 1 || book.availableCopies <= 0}
-                          className="px-2 py-1 text-xs font-mono border border-stone-200 rounded hover:bg-stone-100 disabled:opacity-40"
+                          className="px-2 py-1 text-xs font-mono border border-[#CBE0EE] rounded hover:bg-[#EFF7FC] disabled:opacity-40"
                           title="Kurangi 1 salinan"
                         >
                           -1
@@ -954,7 +954,7 @@ export function AdminDashboard({
                           onClick={() => setDeleteTarget(book)}
                           aria-label={`Hapus ${book.title}`}
                           title="Hapus buku dari katalog"
-                          className="p-1.5 text-red-700 hover:bg-red-50 rounded transition-colors"
+                          className="p-1.5 text-[#B91C1C] hover:bg-red-50 rounded transition-colors"
                         >
                           <Trash2 className="w-4 h-4" />
                         </button>
@@ -990,20 +990,20 @@ export function AdminDashboard({
             </div>
           )}
 
-          <div className="bg-white border border-stone-200 rounded-xl overflow-hidden">
-            <div className="p-4 border-b border-stone-200 flex flex-col md:flex-row md:items-center justify-between gap-3">
+          <div className="bg-white border border-[#DCE7EE] rounded-xl overflow-hidden">
+            <div className="p-4 border-b border-[#DCE7EE] bg-[#EFF7FC]/50 flex flex-col md:flex-row md:items-center justify-between gap-3">
               <div className="relative max-w-sm w-full">
-                <Search className="w-4 h-4 text-stone-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
                 <input
                   type="search"
                   value={memberSearch}
                   onChange={(e) => setMemberSearch(e.target.value)}
                   placeholder="Cari nama, email, atau instansi..."
-                  className="w-full pl-9 pr-3 py-2 text-sm border border-stone-200 rounded-lg focus:outline-none focus:border-[#9A3412]"
+                  className="w-full pl-9 pr-3 py-2 text-sm bg-white border border-[#CBE0EE] rounded-lg focus:outline-none focus:border-[#0284C7]"
                 />
               </div>
 
-              <div className="inline-flex items-center gap-1 p-1 bg-stone-100 rounded-lg w-fit">
+              <div className="inline-flex items-center gap-1 p-1 bg-[#E0F2FE]/80 border border-[#CBE0EE] rounded-lg w-fit">
                 {(
                   [
                     { id: 'all', label: 'Semua' },
@@ -1017,8 +1017,8 @@ export function AdminDashboard({
                     onClick={() => setMemberRoleFilter(opt.id)}
                     className={`px-3 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap ${
                       memberRoleFilter === opt.id
-                        ? 'bg-white text-stone-900 shadow-xs'
-                        : 'text-stone-600 hover:text-stone-900'
+                        ? 'bg-white text-[#0F2740] shadow-xs'
+                        : 'text-slate-600 hover:text-[#0F2740]'
                     }`}
                   >
                     {opt.label}
@@ -1029,9 +1029,9 @@ export function AdminDashboard({
 
             {filteredMembers.length === 0 ? (
               <div className="p-12 text-center space-y-1.5">
-                <Users className="w-7 h-7 text-stone-400 mx-auto" />
-                <p className="text-sm font-medium text-stone-900">Tidak ada akun yang cocok</p>
-                <p className="text-xs text-stone-500">
+                <Users className="w-7 h-7 text-[#7DD3FC] mx-auto" />
+                <p className="text-sm font-medium text-[#0F2740]">Tidak ada akun yang cocok</p>
+                <p className="text-xs text-slate-500">
                   Pengguna yang mendaftar akan otomatis muncul di daftar ini dengan peran Anggota.
                 </p>
               </div>
@@ -1039,7 +1039,7 @@ export function AdminDashboard({
               <div className="overflow-x-auto">
                 <table className="w-full text-left border-collapse">
                   <thead>
-                    <tr className="border-b border-stone-200 bg-stone-50 text-xs font-medium text-stone-600">
+                    <tr className="border-b border-[#DCE7EE] bg-[#F5FAFD] text-xs font-medium text-[#0F2740]">
                       <th className="py-3 px-4">Nama &amp; Email</th>
                       <th className="py-3 px-4">Instansi</th>
                       <th className="py-3 px-4">Peran</th>
@@ -1049,45 +1049,45 @@ export function AdminDashboard({
                       <th className="py-3 px-4 text-right">Aksi Admin</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-stone-200 text-sm">
+                  <tbody className="divide-y divide-[#EBF2F7] text-sm">
                     {filteredMembers.map((member) => {
                       const isSelf = member.uid === firebaseUser?.uid;
                       const isSuspended = member.status === 'suspended';
                       const stats = loanCountByUser.get(member.uid) || { active: 0, total: 0 };
 
                       return (
-                        <tr key={member.uid} className="hover:bg-stone-50/80 transition-colors">
+                        <tr key={member.uid} className="hover:bg-[#EFF7FC]/50 transition-colors">
                           <td className="py-3 px-4">
-                            <p className="font-medium text-stone-900">
+                            <p className="font-medium text-[#0F2740]">
                               {member.displayName}
                               {isSelf && (
-                                <span className="ml-2 text-xs font-normal text-stone-500">(Anda)</span>
+                                <span className="ml-2 text-xs font-normal text-slate-500">(Anda)</span>
                               )}
                             </p>
-                            <p className="text-xs text-stone-500">{member.email}</p>
+                            <p className="text-xs text-slate-500">{member.email}</p>
                           </td>
-                          <td className="py-3 px-4 text-xs text-stone-600">
+                          <td className="py-3 px-4 text-xs text-slate-600">
                             {member.institution || '—'}
                           </td>
-                          <td className="py-3 px-4 text-xs font-medium text-stone-800 whitespace-nowrap">
+                          <td className="py-3 px-4 text-xs font-medium text-[#0F2740] whitespace-nowrap">
                             {member.role === 'admin' ? 'Admin' : 'Anggota'}
                           </td>
                           <td className="py-3 px-4 whitespace-nowrap text-xs">
                             {isSuspended ? (
-                              <span className="font-semibold text-red-700">Ditangguhkan</span>
+                              <span className="font-semibold text-[#B91C1C]">Ditangguhkan</span>
                             ) : (
                               <span className="font-medium text-emerald-800">Aktif</span>
                             )}
                           </td>
-                          <td className="py-3 px-4 text-right font-mono tabular-nums text-xs text-stone-700">
+                          <td className="py-3 px-4 text-right font-mono tabular-nums text-xs text-slate-700">
                             {stats.active} aktif / {stats.total}
                           </td>
-                          <td className="py-3 px-4 font-mono tabular-nums text-xs text-stone-500 whitespace-nowrap">
+                          <td className="py-3 px-4 font-mono tabular-nums text-xs text-slate-500 whitespace-nowrap">
                             {formatTanggalId(member.createdAt)}
                           </td>
                           <td className="py-3 px-4 text-right whitespace-nowrap">
                             {isSelf ? (
-                              <span className="text-xs text-stone-400">Akun aktif</span>
+                              <span className="text-xs text-slate-400">Akun aktif</span>
                             ) : (
                               <div className="inline-flex items-center gap-2">
                                 <button
@@ -1118,9 +1118,9 @@ export function AdminDashboard({
                                       setBusyId(null);
                                     }
                                   }}
-                                  className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-medium text-stone-800 border border-stone-300 bg-white hover:bg-stone-50 rounded-md transition-colors"
+                                  className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-medium text-[#0F2740] border border-[#CBE0EE] bg-white hover:bg-[#EFF7FC] rounded-md transition-colors"
                                 >
-                                  <Shield className="w-3 h-3" />
+                                  <Shield className="w-3 h-3 text-[#0284C7]" />
                                   {member.role === 'admin' ? 'Turunkan ke Anggota' : 'Jadikan Admin'}
                                 </button>
                                 <button
@@ -1155,7 +1155,7 @@ export function AdminDashboard({
                                   className={`inline-flex items-center gap-1 px-2.5 py-1 text-xs font-medium rounded-md border transition-colors ${
                                     isSuspended
                                       ? 'text-emerald-800 border-emerald-300 bg-emerald-50 hover:bg-emerald-100'
-                                      : 'text-red-800 border-red-300 bg-red-50 hover:bg-red-100'
+                                      : 'text-[#B91C1C] border-red-300 bg-red-50 hover:bg-red-100'
                                   }`}
                                 >
                                   {isSuspended ? (
@@ -1181,7 +1181,7 @@ export function AdminDashboard({
               </div>
             )}
           </div>
-          <p className="text-xs text-stone-500 leading-relaxed">
+          <p className="text-xs text-slate-500 leading-relaxed">
             Catatan keamanan: Pengguna yang dipromosikan menjadi Admin melalui panel ini perlu memverifikasi alamat email mereka agar aturan keamanan Firestore mengaktifkan hak administratif secara penuh.
           </p>
         </div>
@@ -1189,9 +1189,9 @@ export function AdminDashboard({
 
       {/* TAB 4: OVERDUE MONITOR */}
       {activeTab === 'keterlambatan' && (
-        <div className="bg-white border border-stone-200 rounded-xl overflow-hidden">
-          <div className="p-4 border-b border-stone-200 flex flex-wrap items-center justify-between gap-3">
-            <div className="inline-flex items-center gap-1 p-1 bg-stone-100 rounded-lg">
+        <div className="bg-white border border-[#DCE7EE] rounded-xl overflow-hidden">
+          <div className="p-4 border-b border-[#DCE7EE] bg-[#EFF7FC]/50 flex flex-wrap items-center justify-between gap-3">
+            <div className="inline-flex items-center gap-1 p-1 bg-[#E0F2FE]/80 border border-[#CBE0EE] rounded-lg">
               {(
                 [
                   { id: 'all', label: 'Semua Sirkulasi' },
@@ -1205,23 +1205,23 @@ export function AdminDashboard({
                   onClick={() => setLoanFilter(opt.id)}
                   className={`px-3 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap ${
                     loanFilter === opt.id
-                      ? 'bg-white text-stone-900 shadow-xs'
-                      : 'text-stone-600 hover:text-stone-900'
+                      ? 'bg-white text-[#0F2740] shadow-xs'
+                      : 'text-slate-600 hover:text-[#0F2740]'
                   }`}
                 >
                   {opt.label}
                 </button>
               ))}
             </div>
-            <p className="text-xs text-stone-500">
+            <p className="text-xs text-slate-500">
               Notifikasi keterlambatan dikirim otomatis saat tenggat terlewati
             </p>
           </div>
 
           {monitoredLoans.length === 0 ? (
             <div className="p-12 text-center space-y-1.5">
-              <p className="text-sm font-medium text-stone-900">Belum ada data peminjaman</p>
-              <p className="text-xs text-stone-500">
+              <p className="text-sm font-medium text-[#0F2740]">Belum ada data peminjaman</p>
+              <p className="text-xs text-slate-500">
                 Pinjam salah satu buku dari katalog untuk melihat log sirkulasi dan simulasi keterlambatan.
               </p>
             </div>
@@ -1229,7 +1229,7 @@ export function AdminDashboard({
             <div className="overflow-x-auto">
               <table className="w-full text-left border-collapse">
                 <thead>
-                  <tr className="border-b border-stone-200 bg-stone-50 text-xs font-medium text-stone-600">
+                  <tr className="border-b border-[#DCE7EE] bg-[#F5FAFD] text-xs font-medium text-[#0F2740]">
                     <th className="py-3 px-4">Peminjam</th>
                     <th className="py-3 px-4">Judul Buku</th>
                     <th className="py-3 px-4">Tenggat Pengembalian</th>
@@ -1238,7 +1238,7 @@ export function AdminDashboard({
                     <th className="py-3 px-4 text-right">Aksi Admin</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-stone-200 text-sm">
+                <tbody className="divide-y divide-[#EBF2F7] text-sm">
                   {monitoredLoans.map((loan) => {
                     const detail = hitungDetailTenggat(loan.dueAt);
                     const isReturned = loan.status === 'returned';
@@ -1246,28 +1246,28 @@ export function AdminDashboard({
                     const relatedNotifs = notifications.filter((n) => n.loanId === loan.id);
 
                     return (
-                      <tr key={loan.id} className="hover:bg-stone-50/80 transition-colors">
+                      <tr key={loan.id} className="hover:bg-[#EFF7FC]/50 transition-colors">
                         <td className="py-3 px-4">
-                          <p className="font-medium text-stone-900">{loan.userName}</p>
-                          <p className="text-xs text-stone-500">{loan.userEmail}</p>
+                          <p className="font-medium text-[#0F2740]">{loan.userName}</p>
+                          <p className="text-xs text-slate-500">{loan.userEmail}</p>
                         </td>
                         <td className="py-3 px-4">
-                          <p className="font-medium text-stone-900">{loan.bookTitle}</p>
-                          <p className="text-xs font-mono tabular-nums text-stone-500">
+                          <p className="font-medium text-[#0F2740]">{loan.bookTitle}</p>
+                          <p className="text-xs font-mono tabular-nums text-slate-500">
                             Hal. {loan.lastReadPage}
                           </p>
                         </td>
-                        <td className="py-3 px-4 font-mono tabular-nums text-xs text-stone-700 whitespace-nowrap">
+                        <td className="py-3 px-4 font-mono tabular-nums text-xs text-slate-700 whitespace-nowrap">
                           {formatTanggalId(loan.dueAt, true)}
                         </td>
                         <td className="py-3 px-4 whitespace-nowrap">
                           {isReturned ? (
-                            <span className="inline-flex items-center gap-1.5 text-xs font-medium text-stone-600">
+                            <span className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-600">
                               <CheckCircle2 className="w-3.5 h-3.5 text-emerald-700" />
                               Dikembalikan
                             </span>
                           ) : isOverdue ? (
-                            <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-red-700">
+                            <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#B91C1C]">
                               <AlertTriangle className="w-3.5 h-3.5" />
                               {detail.overdueLabel}
                             </span>
@@ -1278,7 +1278,7 @@ export function AdminDashboard({
                             </span>
                           )}
                         </td>
-                        <td className="py-3 px-4 text-xs text-stone-600 whitespace-nowrap">
+                        <td className="py-3 px-4 text-xs text-slate-600 whitespace-nowrap">
                           {relatedNotifs.length > 0
                             ? `${relatedNotifs.length} notifikasi terkirim`
                             : 'Belum ada'}
@@ -1298,7 +1298,7 @@ export function AdminDashboard({
                                       setBusyId(null);
                                     }
                                   }}
-                                  className="px-2.5 py-1 text-xs font-medium text-amber-800 border border-amber-300 bg-amber-50 hover:bg-amber-100 rounded-md transition-colors"
+                                  className="px-2.5 py-1 text-xs font-medium text-[#B91C1C] border border-red-200 bg-red-50 hover:bg-red-100 rounded-md transition-colors"
                                 >
                                   Simulasikan Terlambat
                                 </button>
@@ -1314,9 +1314,9 @@ export function AdminDashboard({
                                     setBusyId(null);
                                   }
                                 }}
-                                className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-medium text-stone-800 border border-stone-300 bg-white hover:bg-stone-50 rounded-md transition-colors"
+                                className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-medium text-[#0F2740] border border-[#CBE0EE] bg-white hover:bg-[#EFF7FC] rounded-md transition-colors"
                               >
-                                <BellRing className="w-3 h-3" />
+                                <BellRing className="w-3 h-3 text-[#0284C7]" />
                                 Kirim Pengingat
                               </button>
                               <button
@@ -1330,7 +1330,7 @@ export function AdminDashboard({
                                     setBusyId(null);
                                   }
                                 }}
-                                className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-medium text-white bg-stone-900 hover:bg-stone-800 rounded-md transition-colors"
+                                className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-medium text-white bg-[#0369A1] hover:bg-[#075985] rounded-md transition-colors"
                               >
                                 <RotateCcw className="w-3 h-3" />
                                 Selesaikan
@@ -1351,21 +1351,21 @@ export function AdminDashboard({
       {/* Edit Book Modal */}
       {editingBook && (
         <div
-          className="fixed inset-0 z-50 bg-stone-950/50 backdrop-blur-[2px] flex items-center justify-center p-4"
+          className="fixed inset-0 z-50 bg-[#0F2740]/50 backdrop-blur-[2px] flex items-center justify-center p-4"
           role="dialog"
           aria-modal="true"
           aria-labelledby="edit-book-title"
         >
-          <div className="bg-[#FBF9F5] border border-stone-200 rounded-xl max-w-2xl w-full overflow-hidden shadow-xl max-h-[90vh] flex flex-col">
-            <div className="px-6 py-4 bg-white border-b border-stone-200 flex items-center justify-between shrink-0">
-              <h3 id="edit-book-title" className="text-lg font-semibold text-stone-900">
+          <div className="bg-[#FAF6EE] border border-[#CBE0EE] rounded-xl max-w-2xl w-full overflow-hidden shadow-xl max-h-[90vh] flex flex-col">
+            <div className="px-6 py-4 bg-[#EFF7FC] border-b border-[#CBE0EE] flex items-center justify-between shrink-0">
+              <h3 id="edit-book-title" className="text-lg font-semibold text-[#0F2740]">
                 Edit Data Koleksi
               </h3>
               <button
                 type="button"
                 onClick={() => setEditingBook(null)}
                 aria-label="Tutup dialog"
-                className="p-2 text-stone-500 hover:text-stone-900 hover:bg-stone-100 rounded-lg"
+                className="p-2 text-slate-600 hover:text-[#0F2740] hover:bg-white/70 rounded-lg"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -1374,7 +1374,7 @@ export function AdminDashboard({
             <form onSubmit={handleSaveEditBook} className="p-6 overflow-y-auto space-y-4">
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div className="sm:col-span-2 space-y-1.5">
-                  <label htmlFor="edit-title" className="block text-xs font-medium text-stone-700">
+                  <label htmlFor="edit-title" className="block text-xs font-medium text-[#0F2740]">
                     Judul Buku
                   </label>
                   <input
@@ -1384,11 +1384,11 @@ export function AdminDashboard({
                     maxLength={200}
                     value={editTitle}
                     onChange={(e) => setEditTitle(e.target.value)}
-                    className="w-full px-3.5 py-2 text-sm bg-white border border-stone-300 rounded-lg focus:outline-none focus:border-[#9A3412]"
+                    className="w-full px-3.5 py-2 text-sm bg-white border border-[#CBE0EE] rounded-lg focus:outline-none focus:border-[#0284C7]"
                   />
                 </div>
                 <div className="space-y-1.5">
-                  <label htmlFor="edit-author" className="block text-xs font-medium text-stone-700">
+                  <label htmlFor="edit-author" className="block text-xs font-medium text-[#0F2740]">
                     Penulis
                   </label>
                   <input
@@ -1398,18 +1398,18 @@ export function AdminDashboard({
                     maxLength={120}
                     value={editAuthor}
                     onChange={(e) => setEditAuthor(e.target.value)}
-                    className="w-full px-3.5 py-2 text-sm bg-white border border-stone-300 rounded-lg focus:outline-none focus:border-[#9A3412]"
+                    className="w-full px-3.5 py-2 text-sm bg-white border border-[#CBE0EE] rounded-lg focus:outline-none focus:border-[#0284C7]"
                   />
                 </div>
                 <div className="space-y-1.5">
-                  <label htmlFor="edit-category" className="block text-xs font-medium text-stone-700">
+                  <label htmlFor="edit-category" className="block text-xs font-medium text-[#0F2740]">
                     Kategori
                   </label>
                   <select
                     id="edit-category"
                     value={editCategory}
                     onChange={(e) => setEditCategory(e.target.value)}
-                    className="w-full px-3.5 py-2 text-sm bg-white border border-stone-300 rounded-lg focus:outline-none focus:border-[#9A3412]"
+                    className="w-full px-3.5 py-2 text-sm bg-white border border-[#CBE0EE] rounded-lg focus:outline-none focus:border-[#0284C7]"
                   >
                     {CATEGORIES.map((c) => (
                       <option key={c} value={c}>
@@ -1419,7 +1419,7 @@ export function AdminDashboard({
                   </select>
                 </div>
                 <div className="space-y-1.5">
-                  <label htmlFor="edit-isbn" className="block text-xs font-medium text-stone-700">
+                  <label htmlFor="edit-isbn" className="block text-xs font-medium text-[#0F2740]">
                     ISBN
                   </label>
                   <input
@@ -1428,12 +1428,12 @@ export function AdminDashboard({
                     maxLength={40}
                     value={editIsbn}
                     onChange={(e) => setEditIsbn(e.target.value)}
-                    className="w-full px-3.5 py-2 text-sm font-mono bg-white border border-stone-300 rounded-lg focus:outline-none focus:border-[#9A3412]"
+                    className="w-full px-3.5 py-2 text-sm font-mono bg-white border border-[#CBE0EE] rounded-lg focus:outline-none focus:border-[#0284C7]"
                   />
                 </div>
                 <div className="grid grid-cols-2 gap-3">
                   <div className="space-y-1.5">
-                    <label htmlFor="edit-year" className="block text-xs font-medium text-stone-700">
+                    <label htmlFor="edit-year" className="block text-xs font-medium text-[#0F2740]">
                       Tahun
                     </label>
                     <input
@@ -1443,11 +1443,11 @@ export function AdminDashboard({
                       max={2100}
                       value={editYear}
                       onChange={(e) => setEditYear(Number(e.target.value))}
-                      className="w-full px-3 py-2 text-sm font-mono tabular-nums bg-white border border-stone-300 rounded-lg focus:outline-none focus:border-[#9A3412]"
+                      className="w-full px-3 py-2 text-sm font-mono tabular-nums bg-white border border-[#CBE0EE] rounded-lg focus:outline-none focus:border-[#0284C7]"
                     />
                   </div>
                   <div className="space-y-1.5">
-                    <label htmlFor="edit-copies" className="block text-xs font-medium text-stone-700">
+                    <label htmlFor="edit-copies" className="block text-xs font-medium text-[#0F2740]">
                       Total Salinan
                     </label>
                     <input
@@ -1457,12 +1457,12 @@ export function AdminDashboard({
                       max={500}
                       value={editTotalCopies}
                       onChange={(e) => setEditTotalCopies(Number(e.target.value))}
-                      className="w-full px-3 py-2 text-sm font-mono tabular-nums bg-white border border-stone-300 rounded-lg focus:outline-none focus:border-[#9A3412]"
+                      className="w-full px-3 py-2 text-sm font-mono tabular-nums bg-white border border-[#CBE0EE] rounded-lg focus:outline-none focus:border-[#0284C7]"
                     />
                   </div>
                 </div>
                 <div className="sm:col-span-2 space-y-2">
-                  <label className="block text-xs font-medium text-stone-700">Sampul</label>
+                  <label className="block text-xs font-medium text-[#0F2740]">Sampul</label>
                   <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
                     {COVER_PRESETS.map((preset) => (
                       <button
@@ -1471,8 +1471,8 @@ export function AdminDashboard({
                         onClick={() => setEditCoverUrl(preset.url)}
                         className={`p-1.5 rounded-lg border text-left transition-colors ${
                           editCoverUrl === preset.url
-                            ? 'border-[#9A3412] bg-[#FAF5EF] ring-1 ring-[#9A3412]'
-                            : 'border-stone-200 hover:border-stone-300'
+                            ? 'border-[#0284C7] bg-[#EFF7FC] ring-1 ring-[#0284C7]'
+                            : 'border-[#DCE7EE] hover:border-[#93C5E8]'
                         }`}
                       >
                         <img
@@ -1485,7 +1485,7 @@ export function AdminDashboard({
                   </div>
                 </div>
                 <div className="sm:col-span-2 space-y-1.5">
-                  <label htmlFor="edit-synopsis" className="block text-xs font-medium text-stone-700">
+                  <label htmlFor="edit-synopsis" className="block text-xs font-medium text-[#0F2740]">
                     Sinopsis
                   </label>
                   <textarea
@@ -1495,13 +1495,13 @@ export function AdminDashboard({
                     maxLength={1500}
                     value={editSynopsis}
                     onChange={(e) => setEditSynopsis(e.target.value)}
-                    className="w-full px-3.5 py-2 text-sm bg-white border border-stone-300 rounded-lg focus:outline-none focus:border-[#9A3412]"
+                    className="w-full px-3.5 py-2 text-sm bg-white border border-[#CBE0EE] rounded-lg focus:outline-none focus:border-[#0284C7]"
                   />
                 </div>
               </div>
 
               {editError && (
-                <p className="text-xs text-red-700 bg-red-50 border border-red-200 rounded-lg px-3.5 py-2.5">
+                <p className="text-xs text-[#B91C1C] bg-red-50 border border-red-200 rounded-lg px-3.5 py-2.5">
                   {editError}
                 </p>
               )}
@@ -1510,14 +1510,14 @@ export function AdminDashboard({
                 <button
                   type="button"
                   onClick={() => setEditingBook(null)}
-                  className="px-4 py-2 text-sm font-medium text-stone-700 bg-white border border-stone-300 rounded-lg hover:bg-stone-50"
+                  className="px-4 py-2 text-sm font-medium text-[#0F2740] bg-white border border-[#CBE0EE] rounded-lg hover:bg-[#EFF7FC]"
                 >
                   Batal
                 </button>
                 <button
                   type="submit"
                   disabled={savingEdit}
-                  className="px-5 py-2 text-sm font-medium text-white bg-[#9A3412] rounded-lg hover:bg-[#7C2D12] disabled:opacity-50"
+                  className="px-5 py-2 text-sm font-medium text-white bg-[#0369A1] rounded-lg hover:bg-[#075985] disabled:opacity-50"
                 >
                   {savingEdit ? 'Menyimpan...' : 'Simpan Perubahan'}
                 </button>
@@ -1530,17 +1530,17 @@ export function AdminDashboard({
       {/* Delete Confirmation Modal */}
       {deleteTarget && (
         <div
-          className="fixed inset-0 z-50 bg-stone-950/50 backdrop-blur-[2px] flex items-center justify-center p-4"
+          className="fixed inset-0 z-50 bg-[#0F2740]/50 backdrop-blur-[2px] flex items-center justify-center p-4"
           role="dialog"
           aria-modal="true"
         >
-          <div className="bg-white border border-stone-200 rounded-xl max-w-md w-full p-6 space-y-4 shadow-xl">
+          <div className="bg-white border border-[#CBE0EE] rounded-xl max-w-md w-full p-6 space-y-4 shadow-xl">
             <div className="flex items-start gap-3">
-              <AlertTriangle className="w-5 h-5 text-red-700 shrink-0 mt-0.5" />
+              <AlertTriangle className="w-5 h-5 text-[#B91C1C] shrink-0 mt-0.5" />
               <div className="space-y-1">
-                <h3 className="text-base font-semibold text-stone-900">Hapus Koleksi?</h3>
-                <p className="text-sm text-stone-600">
-                  Buku <strong>{deleteTarget.title}</strong> akan dihapus dari katalog perpustakaan.
+                <h3 className="text-base font-semibold text-[#0F2740]">Hapus Koleksi?</h3>
+                <p className="text-sm text-slate-600">
+                  Buku <strong>{deleteTarget.title}</strong> akan dihapus dari katalog Tatang Lib.
                 </p>
               </div>
             </div>
@@ -1548,7 +1548,7 @@ export function AdminDashboard({
               <button
                 type="button"
                 onClick={() => setDeleteTarget(null)}
-                className="px-4 py-2 text-sm font-medium text-stone-700 bg-white border border-stone-300 rounded-lg hover:bg-stone-50"
+                className="px-4 py-2 text-sm font-medium text-[#0F2740] bg-white border border-[#CBE0EE] rounded-lg hover:bg-[#EFF7FC]"
               >
                 Batal
               </button>
@@ -1559,7 +1559,7 @@ export function AdminDashboard({
                   setDeleteTarget(null);
                   await onDeleteBook(target);
                 }}
-                className="px-4 py-2 text-sm font-medium text-white bg-red-700 rounded-lg hover:bg-red-800"
+                className="px-4 py-2 text-sm font-medium text-white bg-[#B91C1C] rounded-lg hover:bg-[#991B1B]"
               >
                 Ya, Hapus
               </button>

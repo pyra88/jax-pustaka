@@ -115,21 +115,21 @@ export function ProfileView({
 
   return (
     <section className="max-w-4xl mx-auto space-y-8">
-      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 border-b border-stone-200 pb-5">
+      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 border-b border-[#CBE0EE] pb-5">
         <div className="space-y-1">
-          <p className="text-xs font-mono uppercase tracking-wider text-stone-500">
+          <p className="text-xs font-mono uppercase tracking-wider text-[#0369A1]">
             Pengaturan Akun
           </p>
-          <h2 className="text-2xl lg:text-3xl font-semibold text-stone-900">Profil Pengguna</h2>
-          <p className="text-sm text-stone-600">
-            Kelola informasi identitas pribadi dan keamanan akun Pustaka Aksara Anda.
+          <h2 className="text-2xl lg:text-3xl font-semibold text-[#0F2740]">Profil Pengguna</h2>
+          <p className="text-sm text-slate-600">
+            Kelola informasi identitas pribadi dan keamanan akun Tatang Lib Anda.
           </p>
         </div>
 
         <button
           type="button"
           onClick={() => onSignOut()}
-          className="inline-flex items-center gap-2 px-4 py-2 text-xs font-medium text-red-700 bg-white border border-red-200 rounded-lg hover:bg-red-50 transition-colors whitespace-nowrap shrink-0"
+          className="inline-flex items-center gap-2 px-4 py-2 text-xs font-medium text-[#B91C1C] bg-white border border-red-200 rounded-lg hover:bg-red-50 transition-colors whitespace-nowrap shrink-0"
         >
           <LogOut className="w-3.5 h-3.5" />
           Keluar dari Akun
@@ -137,20 +137,20 @@ export function ProfileView({
       </div>
 
       {/* Account Role & Verification Strip */}
-      <div className="bg-white border border-stone-200 rounded-xl p-6 grid grid-cols-1 sm:grid-cols-3 gap-6">
+      <div className="bg-white border border-[#DCE7EE] rounded-xl p-6 grid grid-cols-1 sm:grid-cols-3 gap-6">
         <div>
-          <p className="text-xs text-stone-500">Peran Akses</p>
-          <p className="mt-1 text-sm font-semibold text-stone-900 inline-flex items-center gap-1.5">
-            <ShieldCheck className="w-4 h-4 text-[#9A3412]" />
+          <p className="text-xs text-slate-500">Peran Akses</p>
+          <p className="mt-1 text-sm font-semibold text-[#0F2740] inline-flex items-center gap-1.5">
+            <ShieldCheck className="w-4 h-4 text-[#0284C7]" />
             {profile?.role === 'admin' ? 'Administrator' : 'Anggota (Member)'}
           </p>
         </div>
-        <div className="sm:border-l sm:border-stone-200 sm:pl-6">
-          <p className="text-xs text-stone-500">Status Email</p>
+        <div className="sm:border-l sm:border-[#DCE7EE] sm:pl-6">
+          <p className="text-xs text-slate-500">Status Email</p>
           <div className="mt-1 flex items-center gap-2">
             <span
               className={`text-sm font-semibold ${
-                firebaseUser.emailVerified ? 'text-emerald-800' : 'text-amber-700'
+                firebaseUser.emailVerified ? 'text-emerald-800' : 'text-[#B91C1C]'
               }`}
             >
               {firebaseUser.emailVerified ? 'Terverifikasi' : 'Belum diverifikasi'}
@@ -159,7 +159,7 @@ export function ProfileView({
               <button
                 type="button"
                 onClick={() => onResendVerification()}
-                className="inline-flex items-center gap-1 text-xs font-medium text-[#9A3412] hover:underline"
+                className="inline-flex items-center gap-1 text-xs font-medium text-[#0369A1] hover:underline"
               >
                 <Mail className="w-3 h-3" />
                 Kirim tautan
@@ -167,9 +167,9 @@ export function ProfileView({
             )}
           </div>
         </div>
-        <div className="sm:border-l sm:border-stone-200 sm:pl-6">
-          <p className="text-xs text-stone-500">Terdaftar Sejak</p>
-          <p className="mt-1 text-sm font-mono tabular-nums text-stone-800">
+        <div className="sm:border-l sm:border-[#DCE7EE] sm:pl-6">
+          <p className="text-xs text-slate-500">Terdaftar Sejak</p>
+          <p className="mt-1 text-sm font-mono tabular-nums text-[#0F2740]">
             {formatTanggalId(profile?.createdAt)}
           </p>
         </div>
@@ -178,18 +178,18 @@ export function ProfileView({
       {/* Profile Information Form */}
       <form
         onSubmit={handleSaveProfile}
-        className="bg-white border border-stone-200 rounded-xl p-6 lg:p-8 space-y-6"
+        className="bg-white border border-[#DCE7EE] rounded-xl p-6 lg:p-8 space-y-6"
       >
         <div className="space-y-1">
-          <h3 className="text-lg font-semibold text-stone-900">Informasi Pribadi</h3>
-          <p className="text-xs text-stone-500">
+          <h3 className="text-lg font-semibold text-[#0F2740]">Informasi Pribadi</h3>
+          <p className="text-xs text-slate-500">
             Alamat email dan peran akses tidak dapat diubah melalui formulir profil publik.
           </p>
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <div className="space-y-1.5">
-            <label htmlFor="prof-name" className="block text-xs font-medium text-stone-700">
+            <label htmlFor="prof-name" className="block text-xs font-medium text-[#0F2740]">
               Nama Lengkap
             </label>
             <input
@@ -199,12 +199,12 @@ export function ProfileView({
               maxLength={120}
               value={displayName}
               onChange={(e) => setDisplayName(e.target.value)}
-              className="w-full px-3.5 py-2.5 text-sm bg-white border border-stone-300 rounded-lg focus:outline-none focus:border-[#9A3412]"
+              className="w-full px-3.5 py-2.5 text-sm bg-white border border-[#CBE0EE] rounded-lg focus:outline-none focus:border-[#0284C7] focus:ring-2 focus:ring-[#0284C7]/15"
             />
           </div>
 
           <div className="space-y-1.5">
-            <label htmlFor="prof-email" className="block text-xs font-medium text-stone-700">
+            <label htmlFor="prof-email" className="block text-xs font-medium text-[#0F2740]">
               Alamat Email
             </label>
             <input
@@ -212,12 +212,12 @@ export function ProfileView({
               type="email"
               disabled
               value={firebaseUser.email || ''}
-              className="w-full px-3.5 py-2.5 text-sm bg-stone-50 text-stone-500 border border-stone-200 rounded-lg cursor-not-allowed"
+              className="w-full px-3.5 py-2.5 text-sm bg-[#EFF7FC] text-slate-500 border border-[#DCE7EE] rounded-lg cursor-not-allowed"
             />
           </div>
 
           <div className="space-y-1.5">
-            <label htmlFor="prof-phone" className="block text-xs font-medium text-stone-700">
+            <label htmlFor="prof-phone" className="block text-xs font-medium text-[#0F2740]">
               Nomor Telepon (Opsional)
             </label>
             <input
@@ -227,12 +227,12 @@ export function ProfileView({
               value={phone}
               onChange={(e) => setPhone(e.target.value)}
               placeholder="08xxxxxxxxxx"
-              className="w-full px-3.5 py-2.5 text-sm font-mono bg-white border border-stone-300 rounded-lg focus:outline-none focus:border-[#9A3412]"
+              className="w-full px-3.5 py-2.5 text-sm font-mono bg-white border border-[#CBE0EE] rounded-lg focus:outline-none focus:border-[#0284C7] focus:ring-2 focus:ring-[#0284C7]/15"
             />
           </div>
 
           <div className="space-y-1.5">
-            <label htmlFor="prof-inst" className="block text-xs font-medium text-stone-700">
+            <label htmlFor="prof-inst" className="block text-xs font-medium text-[#0F2740]">
               Instansi / Kampus (Opsional)
             </label>
             <input
@@ -242,12 +242,12 @@ export function ProfileView({
               value={institution}
               onChange={(e) => setInstitution(e.target.value)}
               placeholder="Contoh: Universitas Indonesia"
-              className="w-full px-3.5 py-2.5 text-sm bg-white border border-stone-300 rounded-lg focus:outline-none focus:border-[#9A3412]"
+              className="w-full px-3.5 py-2.5 text-sm bg-white border border-[#CBE0EE] rounded-lg focus:outline-none focus:border-[#0284C7] focus:ring-2 focus:ring-[#0284C7]/15"
             />
           </div>
 
           <div className="sm:col-span-2 space-y-1.5">
-            <label htmlFor="prof-bio" className="block text-xs font-medium text-stone-700">
+            <label htmlFor="prof-bio" className="block text-xs font-medium text-[#0F2740]">
               Catatan / Minat Baca (Opsional)
             </label>
             <textarea
@@ -257,7 +257,7 @@ export function ProfileView({
               value={bio}
               onChange={(e) => setBio(e.target.value)}
               placeholder="Contoh: Tertarik pada literatur sejarah Nusantara, arsitektur tropis, dan ilmu komputer."
-              className="w-full px-3.5 py-2.5 text-sm bg-white border border-stone-300 rounded-lg focus:outline-none focus:border-[#9A3412]"
+              className="w-full px-3.5 py-2.5 text-sm bg-white border border-[#CBE0EE] rounded-lg focus:outline-none focus:border-[#0284C7] focus:ring-2 focus:ring-[#0284C7]/15"
             />
           </div>
         </div>
@@ -273,7 +273,7 @@ export function ProfileView({
             {profileFeedback.type === 'ok' ? (
               <CheckCircle2 className="w-4 h-4 text-emerald-700 shrink-0" />
             ) : (
-              <AlertTriangle className="w-4 h-4 text-red-700 shrink-0" />
+              <AlertTriangle className="w-4 h-4 text-[#B91C1C] shrink-0" />
             )}
             <span>{profileFeedback.text}</span>
           </div>
@@ -283,7 +283,7 @@ export function ProfileView({
           <button
             type="submit"
             disabled={saving}
-            className="inline-flex items-center gap-2 px-5 py-2.5 text-sm font-medium bg-[#9A3412] text-white rounded-lg hover:bg-[#7C2D12] disabled:opacity-50 transition-colors whitespace-nowrap"
+            className="inline-flex items-center gap-2 px-5 py-2.5 text-sm font-medium bg-[#0369A1] text-white rounded-lg hover:bg-[#075985] disabled:opacity-50 transition-colors whitespace-nowrap"
           >
             <Save className="w-4 h-4" />
             {saving ? 'Menyimpan...' : 'Simpan Profil'}
@@ -295,13 +295,13 @@ export function ProfileView({
       {usesPasswordProvider && (
         <form
           onSubmit={handlePasswordSubmit}
-          className="bg-white border border-stone-200 rounded-xl p-6 lg:p-8 space-y-6"
+          className="bg-white border border-[#DCE7EE] rounded-xl p-6 lg:p-8 space-y-6"
         >
           <div className="flex items-start gap-3">
-            <KeyRound className="w-5 h-5 text-[#9A3412] shrink-0 mt-0.5" />
+            <KeyRound className="w-5 h-5 text-[#0284C7] shrink-0 mt-0.5" />
             <div className="space-y-1">
-              <h3 className="text-lg font-semibold text-stone-900">Ubah Kata Sandi</h3>
-              <p className="text-xs text-stone-500">
+              <h3 className="text-lg font-semibold text-[#0F2740]">Ubah Kata Sandi</h3>
+              <p className="text-xs text-slate-500">
                 Masukkan kata sandi saat ini untuk memverifikasi identitas Anda sebelum memperbarui kata sandi.
               </p>
             </div>
@@ -309,7 +309,7 @@ export function ProfileView({
 
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
             <div className="space-y-1.5">
-              <label htmlFor="pw-current" className="block text-xs font-medium text-stone-700">
+              <label htmlFor="pw-current" className="block text-xs font-medium text-[#0F2740]">
                 Kata Sandi Saat Ini
               </label>
               <input
@@ -319,11 +319,11 @@ export function ProfileView({
                 autoComplete="current-password"
                 value={currentPassword}
                 onChange={(e) => setCurrentPassword(e.target.value)}
-                className="w-full px-3.5 py-2.5 text-sm bg-white border border-stone-300 rounded-lg focus:outline-none focus:border-[#9A3412]"
+                className="w-full px-3.5 py-2.5 text-sm bg-white border border-[#CBE0EE] rounded-lg focus:outline-none focus:border-[#0284C7] focus:ring-2 focus:ring-[#0284C7]/15"
               />
             </div>
             <div className="space-y-1.5">
-              <label htmlFor="pw-new" className="block text-xs font-medium text-stone-700">
+              <label htmlFor="pw-new" className="block text-xs font-medium text-[#0F2740]">
                 Kata Sandi Baru
               </label>
               <input
@@ -334,11 +334,11 @@ export function ProfileView({
                 autoComplete="new-password"
                 value={newPassword}
                 onChange={(e) => setNewPassword(e.target.value)}
-                className="w-full px-3.5 py-2.5 text-sm bg-white border border-stone-300 rounded-lg focus:outline-none focus:border-[#9A3412]"
+                className="w-full px-3.5 py-2.5 text-sm bg-white border border-[#CBE0EE] rounded-lg focus:outline-none focus:border-[#0284C7] focus:ring-2 focus:ring-[#0284C7]/15"
               />
             </div>
             <div className="space-y-1.5">
-              <label htmlFor="pw-confirm" className="block text-xs font-medium text-stone-700">
+              <label htmlFor="pw-confirm" className="block text-xs font-medium text-[#0F2740]">
                 Konfirmasi Sandi Baru
               </label>
               <input
@@ -349,7 +349,7 @@ export function ProfileView({
                 autoComplete="new-password"
                 value={confirmNewPassword}
                 onChange={(e) => setConfirmNewPassword(e.target.value)}
-                className="w-full px-3.5 py-2.5 text-sm bg-white border border-stone-300 rounded-lg focus:outline-none focus:border-[#9A3412]"
+                className="w-full px-3.5 py-2.5 text-sm bg-white border border-[#CBE0EE] rounded-lg focus:outline-none focus:border-[#0284C7] focus:ring-2 focus:ring-[#0284C7]/15"
               />
             </div>
           </div>
@@ -365,7 +365,7 @@ export function ProfileView({
               {passwordFeedback.type === 'ok' ? (
                 <CheckCircle2 className="w-4 h-4 text-emerald-700 shrink-0" />
               ) : (
-                <AlertTriangle className="w-4 h-4 text-red-700 shrink-0" />
+                <AlertTriangle className="w-4 h-4 text-[#B91C1C] shrink-0" />
               )}
               <span>{passwordFeedback.text}</span>
             </div>
@@ -375,7 +375,7 @@ export function ProfileView({
             <button
               type="submit"
               disabled={changingPassword}
-              className="px-5 py-2.5 text-sm font-medium bg-stone-900 text-white rounded-lg hover:bg-stone-800 disabled:opacity-50 transition-colors whitespace-nowrap"
+              className="px-5 py-2.5 text-sm font-medium bg-[#0F2740] text-white rounded-lg hover:bg-[#193A5C] disabled:opacity-50 transition-colors whitespace-nowrap"
             >
               {changingPassword ? 'Memperbarui...' : 'Perbarui Kata Sandi'}
             </button>

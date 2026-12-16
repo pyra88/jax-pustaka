@@ -16,17 +16,19 @@ export function BookCoverImage({ src, title, author, className = '' }: BookCover
   if (!validSrc || failed) {
     return (
       <div
-        className={`w-full h-full bg-gradient-to-br from-[#EFECE4] via-[#E5DFD2] to-[#D6CEBE] flex flex-col justify-between p-5 border border-stone-200/80 ${className}`}
+        className={`w-full h-full bg-gradient-to-br from-[#EFF7FC] via-[#E0F0FA] to-[#F3ECDE] flex flex-col justify-between p-5 border border-[#CBE0EE] ${className}`}
       >
-        <div className="flex items-center justify-between text-stone-500">
-          <span className="text-[11px] font-mono tracking-wider uppercase">Pustaka Aksara</span>
-          <BookOpen className="w-4 h-4 text-[#9A3412]" />
+        <div className="flex items-center justify-between text-[#475569]">
+          <span className="text-[11px] font-mono tracking-wider uppercase font-medium text-[#0369A1]">
+            Tatang Lib
+          </span>
+          <BookOpen className="w-4 h-4 text-[#B91C1C]" />
         </div>
         <div className="space-y-2">
-          <p className="font-serif text-base font-semibold text-stone-900 leading-snug line-clamp-3">
+          <p className="font-serif text-base font-semibold text-[#0F2740] leading-snug line-clamp-3">
             {title}
           </p>
-          <p className="text-xs text-stone-600 truncate">{author}</p>
+          <p className="text-xs text-[#475569] truncate">{author}</p>
         </div>
       </div>
     );

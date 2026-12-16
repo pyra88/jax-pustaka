@@ -42,18 +42,18 @@ export function NotificationCenter({
 
   if (!isSignedIn) {
     return (
-      <section className="max-w-3xl mx-auto py-16 px-6 text-center space-y-4 bg-white border border-stone-200 rounded-xl">
-        <Bell className="w-8 h-8 text-[#9A3412] mx-auto" />
-        <h2 className="text-2xl font-semibold text-stone-900">
+      <section className="max-w-3xl mx-auto py-16 px-6 text-center space-y-4 bg-white border border-[#DCE7EE] rounded-xl">
+        <Bell className="w-8 h-8 text-[#0284C7] mx-auto" />
+        <h2 className="text-2xl font-semibold text-[#0F2740]">
           Pusat Notifikasi Pengembalian
         </h2>
-        <p className="text-sm text-stone-600 max-w-md mx-auto leading-relaxed">
-          Masuk dengan akun Google Anda untuk menerima pengingat otomatis apabila masa peminjaman buku hampir berakhir atau mengalami keterlambatan.
+        <p className="text-sm text-slate-600 max-w-md mx-auto leading-relaxed">
+          Masuk dengan akun anggota Anda untuk menerima pengingat otomatis apabila masa peminjaman buku hampir berakhir atau mengalami keterlambatan.
         </p>
         <button
           type="button"
           onClick={onSignIn}
-          className="inline-flex items-center gap-2 px-5 py-2.5 text-sm font-medium bg-[#9A3412] text-white rounded-lg hover:bg-[#7C2D12] transition-colors whitespace-nowrap"
+          className="inline-flex items-center gap-2 px-5 py-2.5 text-sm font-medium bg-[#0369A1] text-white rounded-lg hover:bg-[#075985] transition-colors whitespace-nowrap"
         >
           Masuk untuk Melihat Notifikasi
         </button>
@@ -75,15 +75,15 @@ export function NotificationCenter({
   return (
     <section className="space-y-6">
       {/* Header Row */}
-      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 border-b border-stone-200 pb-5">
+      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 border-b border-[#CBE0EE] pb-5">
         <div className="space-y-1">
-          <p className="text-xs font-mono uppercase tracking-wider text-stone-500">
+          <p className="text-xs font-mono uppercase tracking-wider text-[#0369A1]">
             Sistem Pengingat Otomatis
           </p>
-          <h2 className="text-2xl lg:text-3xl font-semibold text-stone-900">
+          <h2 className="text-2xl lg:text-3xl font-semibold text-[#0F2740]">
             Notifikasi Sirkulasi &amp; Keterlambatan
           </h2>
-          <p className="text-sm text-stone-600">
+          <p className="text-sm text-slate-600">
             Pemantauan tenggat berjalan otomatis setiap kali sesi pinjaman aktif melewati batas waktu pengembalian.
           </p>
         </div>
@@ -93,9 +93,9 @@ export function NotificationCenter({
             <button
               type="button"
               onClick={() => onMarkAllRead()}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium text-stone-800 bg-white border border-stone-300 rounded-lg hover:bg-stone-50 transition-colors whitespace-nowrap"
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium text-[#0F2740] bg-white border border-[#CBE0EE] rounded-lg hover:bg-[#EFF7FC] transition-colors whitespace-nowrap"
             >
-              <CheckCheck className="w-3.5 h-3.5" />
+              <CheckCheck className="w-3.5 h-3.5 text-[#0284C7]" />
               Tandai Semua Dibaca ({unreadCount})
             </button>
           )}
@@ -104,7 +104,7 @@ export function NotificationCenter({
 
       {/* Segmented Filter Control */}
       <div className="flex flex-wrap items-center justify-between gap-4">
-        <div className="inline-flex items-center gap-1 p-1 bg-stone-100 border border-stone-200 rounded-lg">
+        <div className="inline-flex items-center gap-1 p-1 bg-[#E0F2FE]/80 border border-[#CBE0EE] rounded-lg">
           {(
             [
               { id: 'all', label: `Semua (${notifications.length})` },
@@ -118,8 +118,8 @@ export function NotificationCenter({
               onClick={() => setFilter(tab.id)}
               className={`px-3 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap ${
                 filter === tab.id
-                  ? 'bg-white text-stone-900 shadow-xs'
-                  : 'text-stone-600 hover:text-stone-900'
+                  ? 'bg-white text-[#0F2740] shadow-xs'
+                  : 'text-slate-600 hover:text-[#0F2740]'
               }`}
             >
               {tab.label}
@@ -130,15 +130,15 @@ export function NotificationCenter({
 
       {/* Notification List */}
       {filtered.length === 0 ? (
-        <div className="bg-white border border-stone-200 rounded-xl p-12 text-center space-y-2">
-          <Bell className="w-7 h-7 text-stone-400 mx-auto" />
-          <p className="text-base font-medium text-stone-900">Tidak ada notifikasi pada filter ini</p>
-          <p className="text-sm text-stone-500">
+        <div className="bg-white border border-[#DCE7EE] rounded-xl p-12 text-center space-y-2">
+          <Bell className="w-7 h-7 text-[#7DD3FC] mx-auto" />
+          <p className="text-base font-medium text-[#0F2740]">Tidak ada notifikasi pada filter ini</p>
+          <p className="text-sm text-slate-500">
             Notifikasi otomatis akan muncul di sini saat buku mendekati tenggat atau terlambat dikembalikan.
           </p>
         </div>
       ) : (
-        <div className="bg-white border border-stone-200 rounded-xl divide-y divide-stone-200 overflow-hidden">
+        <div className="bg-white border border-[#DCE7EE] rounded-xl divide-y divide-[#E4EEF5] overflow-hidden">
           {filtered.map((notif) => {
             const linkedLoan = loanMap.get(notif.loanId);
             const isOverdue = notif.type === 'overdue_auto' || notif.type === 'admin_reminder';
@@ -148,7 +148,7 @@ export function NotificationCenter({
               <article
                 key={notif.id}
                 className={`p-5 sm:p-6 transition-colors ${
-                  notif.isRead ? 'bg-white' : 'bg-[#FAF6EF]'
+                  notif.isRead ? 'bg-white' : 'bg-[#EFF7FC]'
                 }`}
               >
                 <div className="flex flex-col lg:flex-row lg:items-start justify-between gap-4">
@@ -156,7 +156,7 @@ export function NotificationCenter({
                     <div className="flex flex-wrap items-center gap-2 text-xs">
                       <span
                         className={`inline-flex items-center gap-1.5 font-semibold ${
-                          isOverdue ? 'text-red-700' : 'text-amber-700'
+                          isOverdue ? 'text-[#B91C1C]' : 'text-[#0369A1]'
                         }`}
                       >
                         {isOverdue ? (
@@ -170,28 +170,28 @@ export function NotificationCenter({
                             ? 'Pengingat Admin'
                             : 'Pengingat Jatuh Tempo'}
                       </span>
-                      <span aria-hidden="true" className="text-stone-300">
+                      <span aria-hidden="true" className="text-slate-300">
                         ·
                       </span>
-                      <span className="font-mono tabular-nums text-stone-500">
+                      <span className="font-mono tabular-nums text-slate-500">
                         {formatTanggalId(notif.createdAt, true)}
                       </span>
                       {!notif.isRead && (
                         <>
-                          <span aria-hidden="true" className="text-stone-300">
+                          <span aria-hidden="true" className="text-slate-300">
                             ·
                           </span>
-                          <span className="font-semibold text-[#9A3412]">Baru</span>
+                          <span className="font-semibold text-[#B91C1C]">Baru</span>
                         </>
                       )}
                     </div>
 
-                    <h3 className="text-base font-semibold text-stone-900">{notif.title}</h3>
-                    <p className="text-sm text-stone-700 leading-relaxed max-w-3xl">
+                    <h3 className="text-base font-semibold text-[#0F2740]">{notif.title}</h3>
+                    <p className="text-sm text-slate-700 leading-relaxed max-w-3xl">
                       {notif.message}
                     </p>
-                    <p className="text-xs text-stone-500">
-                      Koleksi: <span className="font-medium text-stone-700">{notif.bookTitle}</span>
+                    <p className="text-xs text-slate-500">
+                      Koleksi: <span className="font-medium text-[#0F2740]">{notif.bookTitle}</span>
                       {linkedLoan?.status === 'returned' && ' · Sudah dikembalikan'}
                     </p>
                   </div>
@@ -202,16 +202,20 @@ export function NotificationCenter({
                         <button
                           type="button"
                           onClick={() => onOpenReader(linkedLoan)}
-                          className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-stone-800 bg-white border border-stone-300 rounded-lg hover:bg-stone-50 transition-colors whitespace-nowrap"
+                          className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-[#0F2740] bg-white border border-[#CBE0EE] rounded-lg hover:bg-[#EFF7FC] transition-colors whitespace-nowrap"
                         >
-                          <BookOpen className="w-3.5 h-3.5" />
+                          <BookOpen className="w-3.5 h-3.5 text-[#0284C7]" />
                           Baca PDF
                         </button>
                         <button
                           type="button"
                           onClick={() => handleReturn(linkedLoan)}
                           disabled={busyLoanId === linkedLoan.id}
-                          className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-white bg-[#9A3412] rounded-lg hover:bg-[#7C2D12] disabled:opacity-50 transition-colors whitespace-nowrap"
+                          className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-white rounded-lg disabled:opacity-50 transition-colors whitespace-nowrap ${
+                            isOverdue
+                              ? 'bg-[#B91C1C] hover:bg-[#991B1B]'
+                              : 'bg-[#0369A1] hover:bg-[#075985]'
+                          }`}
                         >
                           <RotateCcw className="w-3.5 h-3.5" />
                           {busyLoanId === linkedLoan.id ? 'Memproses...' : 'Kembalikan Buku'}
@@ -222,7 +226,7 @@ export function NotificationCenter({
                       <button
                         type="button"
                         onClick={() => onMarkRead(notif.id)}
-                        className="px-3 py-1.5 text-xs font-medium text-stone-600 hover:text-stone-900 rounded-lg hover:bg-stone-100 transition-colors whitespace-nowrap"
+                        className="px-3 py-1.5 text-xs font-medium text-slate-600 hover:text-[#0F2740] rounded-lg hover:bg-white transition-colors whitespace-nowrap"
                       >
                         Tandai Dibaca
                       </button>

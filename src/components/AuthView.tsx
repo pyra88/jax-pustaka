@@ -103,29 +103,37 @@ export function AuthView({
       <button
         type="button"
         onClick={onBackToCatalog}
-        className="inline-flex items-center gap-1.5 text-xs font-medium text-stone-600 hover:text-stone-900 mb-6 transition-colors"
+        className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-600 hover:text-[#0F2740] mb-6 transition-colors"
       >
         <ArrowLeft className="w-3.5 h-3.5" />
         Kembali ke Katalog
       </button>
 
-      <div className="grid grid-cols-1 lg:grid-cols-12 border border-stone-200 rounded-xl overflow-hidden bg-white">
+      <div className="grid grid-cols-1 lg:grid-cols-12 border border-[#CBE0EE] rounded-xl overflow-hidden bg-white shadow-xs">
         {/* Left Editorial Context Panel */}
         <aside
           className={`lg:col-span-5 p-8 lg:p-10 flex flex-col justify-between gap-10 ${
             isAdminPortal
-              ? 'bg-[#1C1917] text-[#FBF9F5]'
-              : 'bg-[#F5F1E8] text-stone-900 border-b lg:border-b-0 lg:border-r border-stone-200'
+              ? 'bg-[#0F2740] text-[#FAF6EE]'
+              : 'bg-[#EFF7FC] text-[#0F2740] border-b lg:border-b-0 lg:border-r border-[#CBE0EE]'
           }`}
         >
           <div className="space-y-4">
-            <p
-              className={`text-xs font-mono uppercase tracking-widest ${
-                isAdminPortal ? 'text-amber-400' : 'text-[#9A3412]'
-              }`}
-            >
-              {isAdminPortal ? 'Portal Administrator' : 'Keanggotaan Pustaka Aksara'}
-            </p>
+            <div className="inline-flex items-center gap-2">
+              <span
+                className={`w-2 h-2 rounded-full ${
+                  isAdminPortal ? 'bg-[#F87171]' : 'bg-[#B91C1C]'
+                }`}
+                aria-hidden="true"
+              />
+              <p
+                className={`text-xs font-mono uppercase tracking-widest font-medium ${
+                  isAdminPortal ? 'text-[#7DD3FC]' : 'text-[#0369A1]'
+                }`}
+              >
+                {isAdminPortal ? 'Portal Administrator' : 'Keanggotaan Tatang Lib'}
+              </p>
+            </div>
             <h1 className="text-2xl lg:text-3xl font-semibold leading-tight">
               {isAdminPortal
                 ? 'Akses khusus pengelola koleksi dan sirkulasi.'
@@ -135,43 +143,43 @@ export function AuthView({
             </h1>
             <p
               className={`text-sm leading-relaxed ${
-                isAdminPortal ? 'text-stone-300' : 'text-stone-600'
+                isAdminPortal ? 'text-slate-300' : 'text-slate-600'
               }`}
             >
               {isAdminPortal
                 ? 'Halaman ini dikhususkan bagi administrator yang telah ditetapkan. Hak akses diverifikasi langsung di server menggunakan token Firebase Admin dan aturan keamanan Firestore.'
                 : isRegister
                   ? 'Setiap pendaftaran publik otomatis mendapatkan peran Anggota (Member) untuk meminjam buku daring, membaca dokumen PDF, serta memantau notifikasi pengembalian.'
-                  : 'Lanjutkan bacaan terakhir Anda, pantau tenggat pengembalian, dan kelola profil keanggotaan dari satu tempat.'}
+                  : 'Lanjutkan bacaan terakhir Anda, pantau tenggat pengembalian, dan kelola profil keanggotaan Tatang Lib dari satu tempat.'}
             </p>
           </div>
 
           <div
             className={`pt-6 border-t space-y-2.5 text-xs ${
               isAdminPortal
-                ? 'border-stone-700 text-stone-300'
-                : 'border-stone-300/80 text-stone-600'
+                ? 'border-white/15 text-slate-300'
+                : 'border-[#CBE0EE] text-slate-600'
             }`}
           >
             {isAdminPortal ? (
               <>
                 <div className="flex items-start gap-2.5">
-                  <ShieldCheck className="w-4 h-4 text-amber-400 shrink-0 mt-0.5" />
+                  <ShieldCheck className="w-4 h-4 text-[#7DD3FC] shrink-0 mt-0.5" />
                   <span>Akun admin tidak dapat didaftarkan melalui formulir publik.</span>
                 </div>
                 <div className="flex items-start gap-2.5">
-                  <Lock className="w-4 h-4 text-amber-400 shrink-0 mt-0.5" />
+                  <Lock className="w-4 h-4 text-[#7DD3FC] shrink-0 mt-0.5" />
                   <span>Akun anggota biasa akan ditolak otomatis pada portal ini.</span>
                 </div>
               </>
             ) : (
               <>
                 <div className="flex items-start gap-2.5">
-                  <CheckCircle2 className="w-4 h-4 text-[#9A3412] shrink-0 mt-0.5" />
+                  <CheckCircle2 className="w-4 h-4 text-[#0284C7] shrink-0 mt-0.5" />
                   <span>Sesi masuk tersimpan otomatis hingga Anda memilih Keluar.</span>
                 </div>
                 <div className="flex items-start gap-2.5">
-                  <Mail className="w-4 h-4 text-[#9A3412] shrink-0 mt-0.5" />
+                  <Mail className="w-4 h-4 text-[#0284C7] shrink-0 mt-0.5" />
                   <span>Verifikasi email tersedia di halaman profil setelah pendaftaran.</span>
                 </div>
               </>
@@ -183,7 +191,7 @@ export function AuthView({
         <div className="lg:col-span-7 p-8 lg:p-10 space-y-6">
           {/* Switcher for Member Login vs Register */}
           {!isAdminPortal && !showReset && (
-            <div className="inline-flex items-center gap-1 p-1 bg-stone-100 border border-stone-200 rounded-lg">
+            <div className="inline-flex items-center gap-1 p-1 bg-[#E0F2FE]/80 border border-[#CBE0EE] rounded-lg">
               <button
                 type="button"
                 onClick={() => {
@@ -192,8 +200,8 @@ export function AuthView({
                 }}
                 className={`px-4 py-2 text-xs font-medium rounded-md transition-colors whitespace-nowrap ${
                   mode === 'login'
-                    ? 'bg-white text-stone-900 shadow-xs'
-                    : 'text-stone-600 hover:text-stone-900'
+                    ? 'bg-white text-[#0F2740] shadow-xs'
+                    : 'text-slate-600 hover:text-[#0F2740]'
                 }`}
               >
                 Masuk Anggota
@@ -206,8 +214,8 @@ export function AuthView({
                 }}
                 className={`px-4 py-2 text-xs font-medium rounded-md transition-colors whitespace-nowrap ${
                   mode === 'register'
-                    ? 'bg-white text-stone-900 shadow-xs'
-                    : 'text-stone-600 hover:text-stone-900'
+                    ? 'bg-white text-[#0F2740] shadow-xs'
+                    : 'text-slate-600 hover:text-[#0F2740]'
                 }`}
               >
                 Daftar Anggota Baru
@@ -216,7 +224,7 @@ export function AuthView({
           )}
 
           <div className="space-y-1">
-            <h2 className="text-xl font-semibold text-stone-900">
+            <h2 className="text-xl font-semibold text-[#0F2740]">
               {showReset
                 ? 'Atur Ulang Kata Sandi'
                 : isAdminPortal
@@ -225,7 +233,7 @@ export function AuthView({
                     ? 'Formulir Registrasi Anggota'
                     : 'Masuk dengan Akun Anggota'}
             </h2>
-            <p className="text-xs text-stone-500">
+            <p className="text-xs text-slate-500">
               {showReset
                 ? 'Masukkan email terdaftar untuk menerima tautan pemulihan kata sandi.'
                 : isAdminPortal
@@ -241,7 +249,7 @@ export function AuthView({
               role="alert"
               className="flex items-start gap-2.5 bg-red-50 border border-red-200 rounded-lg px-4 py-3 text-sm text-red-900"
             >
-              <AlertTriangle className="w-4 h-4 text-red-700 shrink-0 mt-0.5" />
+              <AlertTriangle className="w-4 h-4 text-[#B91C1C] shrink-0 mt-0.5" />
               <span>{activeError}</span>
             </div>
           )}
@@ -256,7 +264,7 @@ export function AuthView({
           <form onSubmit={handleSubmit} className="space-y-4">
             {isRegister && !showReset && (
               <div className="space-y-1.5">
-                <label htmlFor="auth-name" className="block text-xs font-medium text-stone-700">
+                <label htmlFor="auth-name" className="block text-xs font-medium text-[#0F2740]">
                   Nama Lengkap
                 </label>
                 <input
@@ -268,13 +276,13 @@ export function AuthView({
                   value={displayName}
                   onChange={(e) => setDisplayName(e.target.value)}
                   placeholder="Contoh: Raka Pratama"
-                  className="w-full px-3.5 py-2.5 text-sm bg-white border border-stone-300 rounded-lg focus:outline-none focus:border-[#9A3412]"
+                  className="w-full px-3.5 py-2.5 text-sm bg-white border border-[#CBE0EE] rounded-lg focus:outline-none focus:border-[#0284C7] focus:ring-2 focus:ring-[#0284C7]/15"
                 />
               </div>
             )}
 
             <div className="space-y-1.5">
-              <label htmlFor="auth-email" className="block text-xs font-medium text-stone-700">
+              <label htmlFor="auth-email" className="block text-xs font-medium text-[#0F2740]">
                 Alamat Email
               </label>
               <input
@@ -286,14 +294,14 @@ export function AuthView({
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 placeholder={isAdminPortal ? 'admin@perpustakaan.id' : 'nama@email.com'}
-                className="w-full px-3.5 py-2.5 text-sm bg-white border border-stone-300 rounded-lg focus:outline-none focus:border-[#9A3412]"
+                className="w-full px-3.5 py-2.5 text-sm bg-white border border-[#CBE0EE] rounded-lg focus:outline-none focus:border-[#0284C7] focus:ring-2 focus:ring-[#0284C7]/15"
               />
             </div>
 
             {!showReset && (
               <div className="space-y-1.5">
                 <div className="flex items-center justify-between">
-                  <label htmlFor="auth-password" className="block text-xs font-medium text-stone-700">
+                  <label htmlFor="auth-password" className="block text-xs font-medium text-[#0F2740]">
                     Kata Sandi
                   </label>
                   {!isRegister && (
@@ -303,7 +311,7 @@ export function AuthView({
                         setLocalError(null);
                         setShowReset(true);
                       }}
-                      className="text-xs text-[#9A3412] hover:underline"
+                      className="text-xs text-[#0369A1] hover:underline"
                     >
                       Lupa kata sandi?
                     </button>
@@ -319,13 +327,13 @@ export function AuthView({
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
                     placeholder={isRegister ? 'Minimal 6 karakter' : 'Masukkan kata sandi'}
-                    className="w-full pl-3.5 pr-10 py-2.5 text-sm bg-white border border-stone-300 rounded-lg focus:outline-none focus:border-[#9A3412]"
+                    className="w-full pl-3.5 pr-10 py-2.5 text-sm bg-white border border-[#CBE0EE] rounded-lg focus:outline-none focus:border-[#0284C7] focus:ring-2 focus:ring-[#0284C7]/15"
                   />
                   <button
                     type="button"
                     onClick={() => setShowPassword((prev) => !prev)}
                     aria-label={showPassword ? 'Sembunyikan kata sandi' : 'Lihat kata sandi'}
-                    className="p-1.5 text-stone-400 hover:text-stone-700 absolute right-2 top-1/2 -translate-y-1/2"
+                    className="p-1.5 text-slate-400 hover:text-[#0F2740] absolute right-2 top-1/2 -translate-y-1/2"
                   >
                     {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                   </button>
@@ -335,7 +343,7 @@ export function AuthView({
 
             {isRegister && !showReset && (
               <div className="space-y-1.5">
-                <label htmlFor="auth-confirm" className="block text-xs font-medium text-stone-700">
+                <label htmlFor="auth-confirm" className="block text-xs font-medium text-[#0F2740]">
                   Konfirmasi Kata Sandi
                 </label>
                 <input
@@ -347,7 +355,7 @@ export function AuthView({
                   value={confirmPassword}
                   onChange={(e) => setConfirmPassword(e.target.value)}
                   placeholder="Ulangi kata sandi"
-                  className="w-full px-3.5 py-2.5 text-sm bg-white border border-stone-300 rounded-lg focus:outline-none focus:border-[#9A3412]"
+                  className="w-full px-3.5 py-2.5 text-sm bg-white border border-[#CBE0EE] rounded-lg focus:outline-none focus:border-[#0284C7] focus:ring-2 focus:ring-[#0284C7]/15"
                 />
               </div>
             )}
@@ -357,8 +365,8 @@ export function AuthView({
               disabled={busy}
               className={`w-full inline-flex items-center justify-center gap-2 px-5 py-2.5 text-sm font-medium text-white rounded-lg transition-colors disabled:opacity-50 ${
                 isAdminPortal
-                  ? 'bg-stone-900 hover:bg-stone-800'
-                  : 'bg-[#9A3412] hover:bg-[#7C2D12]'
+                  ? 'bg-[#0F2740] hover:bg-[#193A5C]'
+                  : 'bg-[#0369A1] hover:bg-[#075985]'
               }`}
             >
               {showReset ? (
@@ -385,7 +393,7 @@ export function AuthView({
               <button
                 type="button"
                 onClick={() => setShowReset(false)}
-                className="w-full py-2 text-xs font-medium text-stone-600 hover:text-stone-900"
+                className="w-full py-2 text-xs font-medium text-slate-600 hover:text-[#0F2740]"
               >
                 Kembali ke formulir masuk
               </button>
@@ -395,8 +403,8 @@ export function AuthView({
           {!showReset && (
             <>
               <div className="relative py-1">
-                <div className="border-t border-stone-200" />
-                <span className="bg-white px-3 text-xs text-stone-400 absolute left-1/2 -translate-x-1/2 top-1/2 -translate-y-1/2">
+                <div className="border-t border-[#DCE7EE]" />
+                <span className="bg-white px-3 text-xs text-slate-400 absolute left-1/2 -translate-x-1/2 top-1/2 -translate-y-1/2">
                   atau lanjutkan dengan
                 </span>
               </div>
@@ -405,7 +413,7 @@ export function AuthView({
                 type="button"
                 disabled={busy}
                 onClick={() => onGoogleLogin(isAdminPortal ? 'admin' : 'member')}
-                className="w-full inline-flex items-center justify-center gap-2.5 px-4 py-2.5 text-sm font-medium text-stone-800 bg-white border border-stone-300 rounded-lg hover:bg-stone-50 disabled:opacity-50 transition-colors"
+                className="w-full inline-flex items-center justify-center gap-2.5 px-4 py-2.5 text-sm font-medium text-[#0F2740] bg-white border border-[#CBE0EE] rounded-lg hover:bg-[#EFF7FC] disabled:opacity-50 transition-colors"
               >
                 <svg className="w-4 h-4 shrink-0" viewBox="0 0 24 24" aria-hidden="true">
                   <path
@@ -431,7 +439,7 @@ export function AuthView({
           )}
 
           {/* Switch between Member & Dedicated Admin Portal */}
-          <div className="pt-4 border-t border-stone-200 flex items-center justify-between gap-4 text-xs text-stone-500">
+          <div className="pt-4 border-t border-[#DCE7EE] flex items-center justify-between gap-4 text-xs text-slate-500">
             {isAdminPortal ? (
               <>
                 <span>Bukan administrator?</span>
@@ -442,7 +450,7 @@ export function AuthView({
                     setShowReset(false);
                     onChangeMode('login');
                   }}
-                  className="font-medium text-[#9A3412] hover:underline whitespace-nowrap"
+                  className="font-medium text-[#0369A1] hover:underline whitespace-nowrap"
                 >
                   Ke Login Anggota
                 </button>
@@ -457,7 +465,7 @@ export function AuthView({
                     setShowReset(false);
                     onChangeMode('admin-login');
                   }}
-                  className="font-medium text-stone-800 hover:underline whitespace-nowrap"
+                  className="font-medium text-[#0F2740] hover:underline whitespace-nowrap"
                 >
                   Portal Login Admin
                 </button>

@@ -187,7 +187,7 @@ export default function App() {
           options?.displayNameOverride?.trim() ||
           user.displayName?.trim() ||
           user.email?.split('@')[0] ||
-          'Anggota Pustaka';
+          'Anggota Tatang Lib';
         const newProfilePayload = {
           uid: user.uid,
           email: user.email || 'anggota@pustaka.local',
@@ -682,7 +682,7 @@ export default function App() {
         setServerVerifiedAdmin(adminActive);
         setBannerMessage({
           type: 'success',
-          text: 'Berhasil masuk ke Pustaka Aksara.',
+          text: 'Berhasil masuk ke Tatang Lib.',
         });
         navigate(
           isUserAdmin(cred.user, loadedProfile, adminActive) ? 'admin' : 'dashboard'
@@ -785,7 +785,7 @@ export default function App() {
     setMembers([]);
     setReaderLoan(null);
     setBorrowTarget(null);
-    setBannerMessage({ type: 'info', text: 'Anda telah keluar dari akun Pustaka Aksara.' });
+    setBannerMessage({ type: 'info', text: 'Anda telah keluar dari akun Tatang Lib.' });
     navigate('katalog');
   };
 
@@ -1289,17 +1289,38 @@ export default function App() {
   );
 
   return (
-    <div className="min-h-screen flex flex-col bg-[#FBF9F5] text-[#1C1917]">
-      {/* Strict 1-Row, 3-Zone Top Bar Contract */}
-      <header className="sticky top-0 z-30 bg-[#FBF9F5]/95 backdrop-blur-sm border-b border-stone-200">
+    <div className="min-h-screen flex flex-col bg-[#FAF6EE] text-[#0F2740]">
+      {/* Strict 1-Row, 3-Zone Top Bar Contract (Light Blue + Cream Harmony) */}
+      <header className="sticky top-0 z-30 bg-[#EFF7FC]/95 backdrop-blur-sm border-b border-[#CBE0EE]">
         <div className="max-w-[1360px] mx-auto px-6 h-16 flex items-center justify-between gap-6">
-          {/* Zone 1: Single-line Brand Wordmark */}
+          {/* Zone 1: Brand Logo Mark + Wordmark */}
           <button
             type="button"
             onClick={() => navigate('katalog')}
-            className="font-serif text-xl font-semibold tracking-tight text-stone-900 whitespace-nowrap shrink-0 cursor-pointer"
+            className="inline-flex items-center gap-2.5 whitespace-nowrap shrink-0 cursor-pointer group"
+            aria-label="Beranda Tatang Lib"
           >
-            Pustaka Aksara
+            <svg
+              className="w-8 h-8 shrink-0"
+              viewBox="0 0 32 32"
+              fill="none"
+              xmlns="http://www.w3.org/2000/svg"
+              aria-hidden="true"
+            >
+              <rect width="32" height="32" rx="8" fill="#0369A1" />
+              <path
+                d="M8.5 10.5C8.5 9.67157 9.17157 9 10 9H15.2C15.6418 9 16 9.35817 16 9.8V22.2C16 22.6418 15.6418 23 15.2 23H10C9.17157 23 8.5 22.3284 8.5 21.5V10.5Z"
+                fill="#FAF6EE"
+              />
+              <path
+                d="M23.5 10.5C23.5 9.67157 22.8284 9 22 9H16.8C16.3582 9 16 9.35817 16 9.8V22.2C16 22.6418 16.3582 23 16.8 23H22C22.8284 23 23.5 22.3284 23.5 21.5V10.5Z"
+                fill="#E0F2FE"
+              />
+              <path d="M19.5 9H22V14.5L20.75 13.4L19.5 14.5V9Z" fill="#DC2626" />
+            </svg>
+            <span className="font-serif text-xl font-semibold tracking-tight text-[#0F2740] group-hover:text-[#0369A1] transition-colors">
+              Tatang Lib
+            </span>
           </button>
 
           {/* Zone 2: Concise Role-Aware Nav Links */}
@@ -1314,8 +1335,8 @@ export default function App() {
                 onClick={() => navigate(item.id)}
                 className={`py-1 text-sm font-medium border-b-2 transition-colors whitespace-nowrap shrink-0 ${
                   activeNav === item.id
-                    ? 'border-[#9A3412] text-stone-900'
-                    : 'border-transparent text-stone-600 hover:text-stone-900'
+                    ? 'border-[#0284C7] text-[#0F2740]'
+                    : 'border-transparent text-slate-600 hover:text-[#0F2740]'
                 }`}
               >
                 {item.label}
@@ -1329,17 +1350,17 @@ export default function App() {
               <button
                 type="button"
                 onClick={handleSignOut}
-                className="inline-flex items-center gap-2 px-4 py-2 text-xs font-medium text-stone-800 bg-white border border-stone-300 rounded-lg hover:bg-stone-50 transition-colors whitespace-nowrap shrink-0"
+                className="inline-flex items-center gap-2 px-4 py-2 text-xs font-medium text-[#0F2740] bg-white border border-[#CBE0EE] rounded-lg hover:bg-[#FAF6EE] transition-colors whitespace-nowrap shrink-0"
                 title={`Masuk sebagai ${firebaseUser.email} (${isAdmin ? 'Admin' : 'Anggota'})`}
               >
-                <LogOut className="w-3.5 h-3.5" />
+                <LogOut className="w-3.5 h-3.5 text-[#B91C1C]" />
                 <span>Keluar</span>
               </button>
             ) : (
               <button
                 type="button"
                 onClick={() => navigate('login')}
-                className="inline-flex items-center gap-2 px-4 py-2 text-xs font-medium text-white bg-[#9A3412] rounded-lg hover:bg-[#7C2D12] transition-colors whitespace-nowrap shrink-0"
+                className="inline-flex items-center gap-2 px-4 py-2 text-xs font-medium text-white bg-[#0369A1] rounded-lg hover:bg-[#075985] transition-colors whitespace-nowrap shrink-0"
               >
                 <LogIn className="w-3.5 h-3.5" />
                 <span>Masuk</span>
@@ -1360,7 +1381,7 @@ export default function App() {
           activeNav !== 'admin-login' && (
             <div className="bg-red-50 border border-red-200 rounded-xl px-5 py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div className="flex items-start sm:items-center gap-3 text-sm text-red-900">
-                <AlertTriangle className="w-4 h-4 text-red-700 shrink-0 mt-0.5 sm:mt-0" />
+                <AlertTriangle className="w-4 h-4 text-[#B91C1C] shrink-0 mt-0.5 sm:mt-0" />
                 <span>
                   Anda memiliki{' '}
                   <strong className="font-semibold tabular-nums">
@@ -1373,7 +1394,7 @@ export default function App() {
                 <button
                   type="button"
                   onClick={() => navigate('notifikasi')}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-red-900 bg-white border border-red-300 rounded-lg hover:bg-red-100/60 transition-colors whitespace-nowrap"
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-[#B91C1C] bg-white border border-red-300 rounded-lg hover:bg-red-100/60 transition-colors whitespace-nowrap"
                 >
                   <Bell className="w-3.5 h-3.5" />
                   Lihat Notifikasi
@@ -1381,7 +1402,7 @@ export default function App() {
                 <button
                   type="button"
                   onClick={() => navigate('pinjaman')}
-                  className="px-3 py-1.5 text-xs font-semibold text-white bg-red-700 rounded-lg hover:bg-red-800 transition-colors whitespace-nowrap"
+                  className="px-3 py-1.5 text-xs font-semibold text-white bg-[#B91C1C] rounded-lg hover:bg-[#991B1B] transition-colors whitespace-nowrap"
                 >
                   Kembalikan Sekarang
                 </button>
@@ -1397,14 +1418,18 @@ export default function App() {
                 ? 'bg-red-50 border-red-200 text-red-900'
                 : bannerMessage.type === 'success'
                   ? 'bg-emerald-50 border-emerald-200 text-emerald-900'
-                  : 'bg-white border-stone-200 text-stone-800'
+                  : 'bg-[#EFF7FC] border-[#BAE6FD] text-[#0F2740]'
             }`}
           >
             <div className="flex items-center gap-2.5">
               {bannerMessage.type === 'error' ? (
-                <AlertTriangle className="w-4 h-4 text-red-700 shrink-0" />
+                <AlertTriangle className="w-4 h-4 text-[#B91C1C] shrink-0" />
               ) : (
-                <CheckCircle2 className="w-4 h-4 text-emerald-700 shrink-0" />
+                <CheckCircle2
+                  className={`w-4 h-4 shrink-0 ${
+                    bannerMessage.type === 'success' ? 'text-emerald-700' : 'text-[#0284C7]'
+                  }`}
+                />
               )}
               <span>{bannerMessage.text}</span>
             </div>
@@ -1430,15 +1455,18 @@ export default function App() {
             {/* Editorial Split Hero */}
             <section className="space-y-6">
               <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-stretch">
-                <div className="lg:col-span-7 bg-white border border-stone-200 rounded-xl p-8 lg:p-10 flex flex-col justify-between gap-8">
+                <div className="lg:col-span-7 bg-white border border-[#DCE7EE] rounded-xl p-8 lg:p-10 flex flex-col justify-between gap-8 shadow-xs">
                   <div className="space-y-4">
-                    <p className="text-xs font-mono uppercase tracking-widest text-[#9A3412]">
-                      Koleksi Digital Terkurasi · Sirkulasi Daring
-                    </p>
-                    <h1 className="text-3xl sm:text-4xl lg:text-5xl font-semibold text-stone-900 leading-[1.12] tracking-tight">
+                    <div className="inline-flex items-center gap-2">
+                      <span className="w-2 h-2 rounded-full bg-[#B91C1C]" aria-hidden="true" />
+                      <p className="text-xs font-mono uppercase tracking-widest text-[#0369A1] font-medium">
+                        Tatang Lib · Koleksi Digital Terkurasi
+                      </p>
+                    </div>
+                    <h1 className="text-3xl sm:text-4xl lg:text-5xl font-semibold text-[#0F2740] leading-[1.12] tracking-tight">
                       Pinjam buku secara daring dan baca langsung di ruang baca aplikasi.
                     </h1>
-                    <p className="text-base text-stone-600 leading-relaxed max-w-2xl">
+                    <p className="text-base text-slate-600 leading-relaxed max-w-2xl">
                       Jelajahi monograf kebudayaan, arsitektur, teknologi, dan ekologi dalam format PDF berkualitas tinggi. Setiap pinjaman dilengkapi pengingat tenggat dan notifikasi keterlambatan otomatis.
                     </p>
                   </div>
@@ -1448,7 +1476,7 @@ export default function App() {
                       <button
                         type="button"
                         onClick={() => navigate('dashboard')}
-                        className="inline-flex items-center gap-2 px-5 py-2.5 text-sm font-medium bg-[#9A3412] text-white rounded-lg hover:bg-[#7C2D12] transition-colors whitespace-nowrap"
+                        className="inline-flex items-center gap-2 px-5 py-2.5 text-sm font-medium bg-[#0369A1] text-white rounded-lg hover:bg-[#075985] transition-colors whitespace-nowrap"
                       >
                         <BookOpen className="w-4 h-4" />
                         Buka Dasbor Anggota ({myActiveLoans.length} Aktif)
@@ -1458,7 +1486,7 @@ export default function App() {
                         <button
                           type="button"
                           onClick={() => navigate('login')}
-                          className="inline-flex items-center gap-2 px-5 py-2.5 text-sm font-medium bg-[#9A3412] text-white rounded-lg hover:bg-[#7C2D12] transition-colors whitespace-nowrap"
+                          className="inline-flex items-center gap-2 px-5 py-2.5 text-sm font-medium bg-[#0369A1] text-white rounded-lg hover:bg-[#075985] transition-colors whitespace-nowrap"
                         >
                           <LogIn className="w-4 h-4" />
                           Masuk untuk Meminjam
@@ -1466,7 +1494,7 @@ export default function App() {
                         <button
                           type="button"
                           onClick={() => navigate('register')}
-                          className="px-4 py-2.5 text-sm font-medium text-stone-800 bg-[#FBF9F5] border border-stone-300 rounded-lg hover:bg-stone-100 transition-colors whitespace-nowrap"
+                          className="px-4 py-2.5 text-sm font-medium text-[#0F2740] bg-[#EFF7FC] border border-[#CBE0EE] rounded-lg hover:bg-[#E0F2FE] transition-colors whitespace-nowrap"
                         >
                           Daftar Anggota
                         </button>
@@ -1477,7 +1505,7 @@ export default function App() {
                       <button
                         type="button"
                         onClick={() => navigate('admin')}
-                        className="px-4 py-2.5 text-sm font-medium text-stone-800 bg-[#FBF9F5] border border-stone-300 rounded-lg hover:bg-stone-100 transition-colors whitespace-nowrap"
+                        className="px-4 py-2.5 text-sm font-medium text-[#0F2740] bg-[#FAF6EE] border border-[#CBE0EE] rounded-lg hover:bg-[#EFF7FC] transition-colors whitespace-nowrap"
                       >
                         Buka Panel Admin
                       </button>
@@ -1485,16 +1513,16 @@ export default function App() {
                   </div>
                 </div>
 
-                <div className="lg:col-span-5 relative rounded-xl overflow-hidden border border-stone-200 min-h-[260px] lg:min-h-0">
+                <div className="lg:col-span-5 relative rounded-xl overflow-hidden border border-[#DCE7EE] min-h-[260px] lg:min-h-0">
                   <img
                     src={HERO_LIBRARY_IMAGE}
-                    alt="Ruang baca arsitektural Pustaka Aksara dengan pencahayaan alami"
+                    alt="Ruang baca arsitektural Tatang Lib dengan pencahayaan alami"
                     referrerPolicy="no-referrer"
                     className="w-full h-full lg:h-full object-cover"
                   />
-                  <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/80 via-black/40 to-transparent p-5">
-                    <p className="text-xs font-mono text-stone-200">
-                      Ruang Baca Utama · Akses Daring 24 Jam
+                  <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-[#0F2740]/85 via-[#0F2740]/45 to-transparent p-5">
+                    <p className="text-xs font-mono text-[#EFF7FC]">
+                      Ruang Baca Tatang Lib · Akses Daring 24 Jam
                     </p>
                   </div>
                 </div>
@@ -1502,29 +1530,29 @@ export default function App() {
 
               {/* 4-Column Operational Summary Strip below Hero Split */}
               <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-                <div className="bg-white border border-stone-200 rounded-xl px-5 py-4">
-                  <p className="text-xs text-stone-500">Judul Koleksi PDF</p>
-                  <p className="text-xl font-semibold font-mono tabular-nums text-stone-900 mt-1">
+                <div className="bg-white border border-[#DCE7EE] rounded-xl px-5 py-4">
+                  <p className="text-xs text-slate-500">Judul Koleksi PDF</p>
+                  <p className="text-xl font-semibold font-mono tabular-nums text-[#0F2740] mt-1">
                     {books.length}
                   </p>
                 </div>
-                <div className="bg-white border border-stone-200 rounded-xl px-5 py-4">
-                  <p className="text-xs text-stone-500">Salinan Siap Pinjam</p>
-                  <p className="text-xl font-semibold font-mono tabular-nums text-stone-900 mt-1">
+                <div className="bg-white border border-[#DCE7EE] rounded-xl px-5 py-4">
+                  <p className="text-xs text-slate-500">Salinan Siap Pinjam</p>
+                  <p className="text-xl font-semibold font-mono tabular-nums text-[#0369A1] mt-1">
                     {books.reduce((acc, b) => acc + b.availableCopies, 0)}
                   </p>
                 </div>
-                <div className="bg-white border border-stone-200 rounded-xl px-5 py-4">
-                  <p className="text-xs text-stone-500">Pinjaman Aktif Anda</p>
-                  <p className="text-xl font-semibold font-mono tabular-nums text-stone-900 mt-1">
+                <div className="bg-white border border-[#DCE7EE] rounded-xl px-5 py-4">
+                  <p className="text-xs text-slate-500">Pinjaman Aktif Anda</p>
+                  <p className="text-xl font-semibold font-mono tabular-nums text-[#0F2740] mt-1">
                     {myActiveLoans.length}
                   </p>
                 </div>
-                <div className="bg-white border border-stone-200 rounded-xl px-5 py-4">
-                  <p className="text-xs text-stone-500">Notifikasi Terlambat</p>
+                <div className="bg-white border border-[#DCE7EE] rounded-xl px-5 py-4">
+                  <p className="text-xs text-slate-500">Notifikasi Terlambat</p>
                   <p
                     className={`text-xl font-semibold font-mono tabular-nums mt-1 ${
-                      myOverdueLoans.length > 0 ? 'text-red-700' : 'text-stone-900'
+                      myOverdueLoans.length > 0 ? 'text-[#B91C1C]' : 'text-[#0F2740]'
                     }`}
                   >
                     {myOverdueLoans.length}
@@ -1535,22 +1563,22 @@ export default function App() {
 
             {/* Catalog Search & Filter Toolbar */}
             <section className="space-y-6">
-              <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-stone-200 pb-5">
+              <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-[#CBE0EE] pb-5">
                 <div className="space-y-1">
-                  <h2 className="text-2xl font-semibold text-stone-900">Katalog Koleksi Digital</h2>
-                  <p className="text-sm text-stone-600">
+                  <h2 className="text-2xl font-semibold text-[#0F2740]">Katalog Koleksi Digital</h2>
+                  <p className="text-sm text-slate-600">
                     Pilih buku untuk dipinjam secara daring dan dibaca langsung dalam aplikasi.
                   </p>
                 </div>
 
                 <div className="relative w-full md:w-80">
-                  <Search className="w-4 h-4 text-stone-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+                  <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
                   <input
                     type="search"
                     value={searchQuery}
                     onChange={(e) => setSearchQuery(e.target.value)}
                     placeholder="Cari judul, penulis, atau topik..."
-                    className="w-full pl-10 pr-4 py-2.5 text-sm bg-white border border-stone-300 rounded-lg focus:outline-none focus:border-[#9A3412]"
+                    className="w-full pl-10 pr-4 py-2.5 text-sm bg-white border border-[#CBE0EE] rounded-lg focus:outline-none focus:border-[#0284C7] focus:ring-2 focus:ring-[#0284C7]/15"
                   />
                 </div>
               </div>
@@ -1566,8 +1594,8 @@ export default function App() {
                       onClick={() => setSelectedCategory(cat)}
                       className={`px-3.5 py-1.5 text-xs font-medium rounded-md border transition-colors whitespace-nowrap ${
                         active
-                          ? 'bg-stone-900 text-white border-stone-900'
-                          : 'bg-white text-stone-700 border-stone-200 hover:border-stone-300'
+                          ? 'bg-[#0369A1] text-white border-[#0369A1]'
+                          : 'bg-white text-slate-700 border-[#CBE0EE] hover:bg-[#EFF7FC] hover:text-[#0F2740]'
                       }`}
                     >
                       {cat}
@@ -1582,16 +1610,16 @@ export default function App() {
                   {[1, 2, 3, 4].map((n) => (
                     <div
                       key={n}
-                      className="h-[460px] bg-white border border-stone-200 rounded-xl animate-pulse"
+                      className="h-[460px] bg-white border border-[#DCE7EE] rounded-xl animate-pulse"
                     />
                   ))}
                 </div>
               ) : filteredBooks.length === 0 ? (
-                <div className="bg-white border border-stone-200 rounded-xl p-12 text-center space-y-2">
-                  <p className="text-base font-medium text-stone-900">
+                <div className="bg-white border border-[#DCE7EE] rounded-xl p-12 text-center space-y-2">
+                  <p className="text-base font-medium text-[#0F2740]">
                     Tidak ada buku yang cocok dengan pencarian Anda
                   </p>
-                  <p className="text-sm text-stone-500">
+                  <p className="text-sm text-slate-500">
                     Coba ubah kata kunci atau pilih kategori Semua.
                   </p>
                 </div>
@@ -1604,10 +1632,10 @@ export default function App() {
                     return (
                       <article
                         key={book.id}
-                        className="bg-white border border-stone-200 rounded-xl overflow-hidden flex flex-col justify-between"
+                        className="bg-white border border-[#DCE7EE] hover:border-[#93C5E8] rounded-xl overflow-hidden flex flex-col justify-between transition-colors"
                       >
                         <div>
-                          <div className="aspect-[3/4] bg-stone-100 border-b border-stone-200 overflow-hidden">
+                          <div className="aspect-[3/4] bg-[#EFF7FC] border-b border-[#DCE7EE] overflow-hidden">
                             <BookCoverImage
                               src={book.coverUrl}
                               title={book.title}
@@ -1617,39 +1645,39 @@ export default function App() {
 
                           <div className="p-5 space-y-2.5">
                             {/* Zero-pill static metadata with typographic separators */}
-                            <div className="flex flex-wrap items-center gap-1.5 text-xs text-stone-500">
-                              <span>{book.category}</span>
+                            <div className="flex flex-wrap items-center gap-1.5 text-xs text-slate-500">
+                              <span className="text-[#0369A1] font-medium">{book.category}</span>
                               <span aria-hidden="true">·</span>
                               <span className="font-mono tabular-nums">{book.year}</span>
                               <span aria-hidden="true">·</span>
                               <span className="font-mono tabular-nums">{book.pageCount} hal</span>
                             </div>
 
-                            <h3 className="text-lg font-semibold text-stone-900 leading-snug">
+                            <h3 className="text-lg font-semibold text-[#0F2740] leading-snug">
                               {book.title}
                             </h3>
-                            <p className="text-xs font-medium text-stone-600">{book.author}</p>
-                            <p className="text-sm text-stone-600 leading-relaxed line-clamp-3">
+                            <p className="text-xs font-medium text-slate-600">{book.author}</p>
+                            <p className="text-sm text-slate-600 leading-relaxed line-clamp-3">
                               {book.synopsis}
                             </p>
                           </div>
                         </div>
 
-                        <div className="px-5 pb-5 pt-2 space-y-3 border-t border-stone-100">
+                        <div className="px-5 pb-5 pt-2 space-y-3 border-t border-[#EBF2F7]">
                           <div className="flex items-center justify-between text-xs font-mono tabular-nums">
-                            <span className={isOut ? 'text-red-700' : 'text-emerald-800'}>
+                            <span className={isOut ? 'text-[#B91C1C]' : 'text-emerald-800'}>
                               {isOut
                                 ? 'Semua salinan dipinjam'
                                 : `Tersedia ${book.availableCopies}/${book.totalCopies}`}
                             </span>
-                            <span className="text-stone-400">PDF</span>
+                            <span className="text-slate-400">PDF</span>
                           </div>
 
                           {activeLoan ? (
                             <button
                               type="button"
                               onClick={() => setReaderLoan(activeLoan)}
-                              className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 text-xs font-medium text-white bg-stone-900 hover:bg-stone-800 rounded-lg transition-colors whitespace-nowrap"
+                              className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 text-xs font-medium text-white bg-[#0F2740] hover:bg-[#193A5C] rounded-lg transition-colors whitespace-nowrap"
                             >
                               <BookOpen className="w-3.5 h-3.5" />
                               Lanjutkan Membaca (Hal. {activeLoan.lastReadPage})
@@ -1665,7 +1693,7 @@ export default function App() {
                                   setBorrowTarget(book);
                                 }
                               }}
-                              className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 text-xs font-medium text-white bg-[#9A3412] hover:bg-[#7C2D12] disabled:bg-stone-300 disabled:text-stone-600 rounded-lg transition-colors whitespace-nowrap"
+                              className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 text-xs font-medium text-white bg-[#0369A1] hover:bg-[#075985] disabled:bg-slate-200 disabled:text-slate-500 rounded-lg transition-colors whitespace-nowrap"
                             >
                               <BookOpen className="w-3.5 h-3.5" />
                               {isSuspended
@@ -1707,32 +1735,32 @@ export default function App() {
         {/* SECTION 3: RAK PINJAMAN */}
         {activeNav === 'pinjaman' && (
           <section className="space-y-8">
-            <div className="border-b border-stone-200 pb-5 space-y-1">
-              <p className="text-xs font-mono uppercase tracking-wider text-stone-500">
+            <div className="border-b border-[#CBE0EE] pb-5 space-y-1">
+              <p className="text-xs font-mono uppercase tracking-wider text-[#0369A1]">
                 Sirkulasi Peminjam
               </p>
-              <h2 className="text-2xl lg:text-3xl font-semibold text-stone-900">
+              <h2 className="text-2xl lg:text-3xl font-semibold text-[#0F2740]">
                 Rak Pinjaman &amp; Riwayat Baca
               </h2>
-              <p className="text-sm text-stone-600">
+              <p className="text-sm text-slate-600">
                 Buka pembaca PDF terintegrasi atau kembalikan buku sebelum tenggat berakhir.
               </p>
             </div>
 
             {!firebaseUser ? (
-              <div className="bg-white border border-stone-200 rounded-xl p-12 text-center space-y-4">
-                <BookOpen className="w-8 h-8 text-[#9A3412] mx-auto" />
-                <h3 className="text-xl font-semibold text-stone-900">
+              <div className="bg-white border border-[#DCE7EE] rounded-xl p-12 text-center space-y-4">
+                <BookOpen className="w-8 h-8 text-[#0284C7] mx-auto" />
+                <h3 className="text-xl font-semibold text-[#0F2740]">
                   Masuk untuk Mengakses Rak Pinjaman
                 </h3>
-                <p className="text-sm text-stone-600 max-w-md mx-auto">
+                <p className="text-sm text-slate-600 max-w-md mx-auto">
                   Daftar buku yang Anda pinjam dan progres halaman baca terakhir tersimpan otomatis pada akun anggota Anda.
                 </p>
                 <div className="flex flex-wrap items-center justify-center gap-3">
                   <button
                     type="button"
                     onClick={() => navigate('login')}
-                    className="inline-flex items-center gap-2 px-5 py-2.5 text-sm font-medium bg-[#9A3412] text-white rounded-lg hover:bg-[#7C2D12] transition-colors whitespace-nowrap"
+                    className="inline-flex items-center gap-2 px-5 py-2.5 text-sm font-medium bg-[#0369A1] text-white rounded-lg hover:bg-[#075985] transition-colors whitespace-nowrap"
                   >
                     <LogIn className="w-4 h-4" />
                     Masuk Anggota
@@ -1740,25 +1768,25 @@ export default function App() {
                   <button
                     type="button"
                     onClick={() => navigate('register')}
-                    className="px-5 py-2.5 text-sm font-medium text-stone-800 bg-white border border-stone-300 rounded-lg hover:bg-stone-50 transition-colors whitespace-nowrap"
+                    className="px-5 py-2.5 text-sm font-medium text-[#0F2740] bg-[#EFF7FC] border border-[#CBE0EE] rounded-lg hover:bg-[#E0F2FE] transition-colors whitespace-nowrap"
                   >
                     Daftar Akun Baru
                   </button>
                 </div>
               </div>
             ) : myLoans.length === 0 ? (
-              <div className="bg-white border border-stone-200 rounded-xl p-12 text-center space-y-4">
-                <BookOpen className="w-8 h-8 text-stone-400 mx-auto" />
-                <h3 className="text-lg font-semibold text-stone-900">
+              <div className="bg-white border border-[#DCE7EE] rounded-xl p-12 text-center space-y-4">
+                <BookOpen className="w-8 h-8 text-[#7DD3FC] mx-auto" />
+                <h3 className="text-lg font-semibold text-[#0F2740]">
                   Belum ada buku di rak pinjaman Anda
                 </h3>
-                <p className="text-sm text-stone-500">
-                  Jelajahi katalog untuk meminjam buku digital pertama Anda secara daring.
+                <p className="text-sm text-slate-500">
+                  Jelajahi katalog Tatang Lib untuk meminjam buku digital pertama Anda secara daring.
                 </p>
                 <button
                   type="button"
                   onClick={() => navigate('katalog')}
-                  className="px-4 py-2 text-sm font-medium bg-[#9A3412] text-white rounded-lg hover:bg-[#7C2D12] transition-colors whitespace-nowrap"
+                  className="px-4 py-2 text-sm font-medium bg-[#0369A1] text-white rounded-lg hover:bg-[#075985] transition-colors whitespace-nowrap"
                 >
                   Lihat Katalog Buku
                 </button>
@@ -1767,12 +1795,12 @@ export default function App() {
               <div className="space-y-8">
                 {/* Active & Overdue Loans */}
                 <div className="space-y-4">
-                  <h3 className="text-lg font-semibold text-stone-900">
+                  <h3 className="text-lg font-semibold text-[#0F2740]">
                     Sedang Dipinjam ({myActiveLoans.length})
                   </h3>
 
                   {myActiveLoans.length === 0 ? (
-                    <p className="text-sm text-stone-500">
+                    <p className="text-sm text-slate-500">
                       Tidak ada pinjaman aktif saat ini.
                     </p>
                   ) : (
@@ -1785,10 +1813,10 @@ export default function App() {
                           <article
                             key={loan.id}
                             className={`bg-white border rounded-xl p-5 flex gap-5 ${
-                              isOverdue ? 'border-red-300' : 'border-stone-200'
+                              isOverdue ? 'border-red-300' : 'border-[#DCE7EE]'
                             }`}
                           >
-                            <div className="w-24 aspect-[3/4] rounded-md overflow-hidden border border-stone-200 shrink-0">
+                            <div className="w-24 aspect-[3/4] rounded-md overflow-hidden border border-[#DCE7EE] shrink-0">
                               <BookCoverImage
                                 src={loan.bookCoverUrl}
                                 title={loan.bookTitle}
@@ -1800,7 +1828,7 @@ export default function App() {
                               <div className="space-y-1.5">
                                 <div className="flex items-center gap-2 text-xs">
                                   {isOverdue ? (
-                                    <span className="inline-flex items-center gap-1 font-semibold text-red-700">
+                                    <span className="inline-flex items-center gap-1 font-semibold text-[#B91C1C]">
                                       <AlertTriangle className="w-3.5 h-3.5" />
                                       {detail.overdueLabel}
                                     </span>
@@ -1810,19 +1838,19 @@ export default function App() {
                                       {detail.overdueLabel}
                                     </span>
                                   )}
-                                  <span aria-hidden="true" className="text-stone-300">
+                                  <span aria-hidden="true" className="text-slate-300">
                                     ·
                                   </span>
-                                  <span className="font-mono tabular-nums text-stone-500">
+                                  <span className="font-mono tabular-nums text-slate-500">
                                     Hal. {loan.lastReadPage}
                                   </span>
                                 </div>
 
-                                <h4 className="text-lg font-semibold text-stone-900 leading-snug">
+                                <h4 className="text-lg font-semibold text-[#0F2740] leading-snug">
                                   {loan.bookTitle}
                                 </h4>
-                                <p className="text-xs text-stone-600">{loan.bookAuthor}</p>
-                                <p className="text-xs font-mono tabular-nums text-stone-500">
+                                <p className="text-xs text-slate-600">{loan.bookAuthor}</p>
+                                <p className="text-xs font-mono tabular-nums text-slate-500">
                                   Tenggat: {formatTanggalId(loan.dueAt, true)}
                                 </p>
                               </div>
@@ -1831,7 +1859,7 @@ export default function App() {
                                 <button
                                   type="button"
                                   onClick={() => setReaderLoan(loan)}
-                                  className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium text-white bg-[#9A3412] hover:bg-[#7C2D12] rounded-lg transition-colors whitespace-nowrap"
+                                  className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium text-white bg-[#0369A1] hover:bg-[#075985] rounded-lg transition-colors whitespace-nowrap"
                                 >
                                   <BookOpen className="w-3.5 h-3.5" />
                                   Baca PDF
@@ -1840,7 +1868,11 @@ export default function App() {
                                   type="button"
                                   disabled={isSuspended && !isAdmin}
                                   onClick={() => handleReturnBook(loan)}
-                                  className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium text-stone-800 bg-white border border-stone-300 hover:bg-stone-50 disabled:opacity-50 rounded-lg transition-colors whitespace-nowrap"
+                                  className={`inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium rounded-lg border disabled:opacity-50 transition-colors whitespace-nowrap ${
+                                    isOverdue
+                                      ? 'text-[#B91C1C] bg-red-50 border-red-200 hover:bg-red-100'
+                                      : 'text-[#0F2740] bg-white border-[#CBE0EE] hover:bg-[#EFF7FC]'
+                                  }`}
                                 >
                                   <RotateCcw className="w-3.5 h-3.5" />
                                   Kembalikan
@@ -1856,11 +1888,11 @@ export default function App() {
 
                 {/* Returned History */}
                 {myLoans.some((l) => l.status === 'returned') && (
-                  <div className="space-y-3 pt-4 border-t border-stone-200">
-                    <h3 className="text-base font-semibold text-stone-900">
+                  <div className="space-y-3 pt-4 border-t border-[#CBE0EE]">
+                    <h3 className="text-base font-semibold text-[#0F2740]">
                       Riwayat Pengembalian
                     </h3>
-                    <div className="bg-white border border-stone-200 rounded-xl divide-y divide-stone-200">
+                    <div className="bg-white border border-[#DCE7EE] rounded-xl divide-y divide-[#EBF2F7]">
                       {myLoans
                         .filter((l) => l.status === 'returned')
                         .map((loan) => (
@@ -1869,10 +1901,10 @@ export default function App() {
                             className="px-5 py-3.5 flex flex-wrap items-center justify-between gap-3 text-sm"
                           >
                             <div>
-                              <p className="font-medium text-stone-900">{loan.bookTitle}</p>
-                              <p className="text-xs text-stone-500">{loan.bookAuthor}</p>
+                              <p className="font-medium text-[#0F2740]">{loan.bookTitle}</p>
+                              <p className="text-xs text-slate-500">{loan.bookAuthor}</p>
                             </div>
-                            <div className="flex items-center gap-3 text-xs font-mono tabular-nums text-stone-500">
+                            <div className="flex items-center gap-3 text-xs font-mono tabular-nums text-slate-500">
                               <span>
                                 Dikembalikan {formatTanggalId(loan.returnedAt || loan.updatedAt, true)}
                               </span>
@@ -1944,35 +1976,37 @@ export default function App() {
       </main>
 
       {/* Quiet Editorial Footer */}
-      <footer className="border-t border-stone-200 bg-white mt-auto">
-        <div className="max-w-[1360px] mx-auto px-6 py-6 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-stone-500">
-          <p>Pustaka Aksara — Perpustakaan Digital &amp; Ruang Baca Daring</p>
+      <footer className="border-t border-[#CBE0EE] bg-[#EFF7FC] mt-auto">
+        <div className="max-w-[1360px] mx-auto px-6 py-6 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-slate-600">
+          <p className="font-medium text-[#0F2740]">
+            Tatang Lib <span className="font-normal text-slate-600">— Perpustakaan Digital &amp; Ruang Baca Daring</span>
+          </p>
           <div className="flex flex-wrap items-center gap-4">
             <button
               type="button"
               onClick={() => navigate('katalog')}
-              className="hover:text-stone-900 transition-colors"
+              className="hover:text-[#0369A1] transition-colors"
             >
               Katalog
             </button>
             <button
               type="button"
               onClick={() => navigate('pinjaman')}
-              className="hover:text-stone-900 transition-colors"
+              className="hover:text-[#0369A1] transition-colors"
             >
               Rak Pinjaman
             </button>
             <button
               type="button"
               onClick={() => navigate('notifikasi')}
-              className="hover:text-stone-900 transition-colors"
+              className="hover:text-[#0369A1] transition-colors"
             >
               Notifikasi
             </button>
             <button
               type="button"
               onClick={() => navigate(isAdmin ? 'admin' : 'admin-login')}
-              className="hover:text-stone-900 transition-colors"
+              className="hover:text-[#0369A1] transition-colors"
             >
               Portal Admin
             </button>

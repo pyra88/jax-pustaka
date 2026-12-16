@@ -62,15 +62,15 @@ export function MemberDashboard({
   return (
     <section className="space-y-8">
       {/* Header Greeting */}
-      <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-6 border-b border-stone-200 pb-6">
+      <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-6 border-b border-[#CBE0EE] pb-6">
         <div className="space-y-1.5">
-          <p className="text-xs font-mono uppercase tracking-wider text-[#9A3412]">
+          <p className="text-xs font-mono uppercase tracking-wider text-[#0369A1]">
             Dasbor Anggota · {profile?.role === 'admin' ? 'Administrator' : 'Member'}
           </p>
-          <h2 className="text-2xl lg:text-3xl font-semibold text-stone-900">
+          <h2 className="text-2xl lg:text-3xl font-semibold text-[#0F2740]">
             Selamat datang, {profile?.displayName || firebaseUser.displayName || 'Anggota'}
           </h2>
-          <p className="text-sm text-stone-600">
+          <p className="text-sm text-slate-600">
             Ringkasan peminjaman aktif, progres membaca PDF, dan status akun perpustakaan Anda.
           </p>
         </div>
@@ -79,7 +79,7 @@ export function MemberDashboard({
           <button
             type="button"
             onClick={() => onNavigate('katalog')}
-            className="inline-flex items-center gap-2 px-4 py-2 text-xs font-medium text-white bg-[#9A3412] rounded-lg hover:bg-[#7C2D12] transition-colors whitespace-nowrap"
+            className="inline-flex items-center gap-2 px-4 py-2 text-xs font-medium text-white bg-[#0369A1] rounded-lg hover:bg-[#075985] transition-colors whitespace-nowrap"
           >
             <BookOpen className="w-3.5 h-3.5" />
             Jelajahi Katalog
@@ -87,9 +87,9 @@ export function MemberDashboard({
           <button
             type="button"
             onClick={() => onNavigate('profil')}
-            className="inline-flex items-center gap-2 px-4 py-2 text-xs font-medium text-stone-800 bg-white border border-stone-300 rounded-lg hover:bg-stone-50 transition-colors whitespace-nowrap"
+            className="inline-flex items-center gap-2 px-4 py-2 text-xs font-medium text-[#0F2740] bg-white border border-[#CBE0EE] rounded-lg hover:bg-[#EFF7FC] transition-colors whitespace-nowrap"
           >
-            <UserCircle className="w-3.5 h-3.5" />
+            <UserCircle className="w-3.5 h-3.5 text-[#0284C7]" />
             Kelola Profil
           </button>
         </div>
@@ -98,7 +98,7 @@ export function MemberDashboard({
       {/* Account Status / Verification Alerts */}
       {isSuspended && (
         <div className="bg-red-50 border border-red-200 rounded-xl px-5 py-4 flex items-start gap-3 text-sm text-red-900">
-          <AlertTriangle className="w-4 h-4 text-red-700 shrink-0 mt-0.5" />
+          <AlertTriangle className="w-4 h-4 text-[#B91C1C] shrink-0 mt-0.5" />
           <p>
             Akun Anda sedang ditangguhkan oleh administrator. Anda masih dapat melihat riwayat dan profil, tetapi peminjaman buku baru sementara dibatasi.
           </p>
@@ -106,9 +106,9 @@ export function MemberDashboard({
       )}
 
       {!firebaseUser.emailVerified && !isSuspended && (
-        <div className="bg-amber-50 border border-amber-200 rounded-xl px-5 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-sm text-amber-950">
+        <div className="bg-[#EFF7FC] border border-[#BAE6FD] rounded-xl px-5 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-sm text-[#0F2740]">
           <div className="flex items-start gap-2.5">
-            <Mail className="w-4 h-4 text-amber-700 shrink-0 mt-0.5" />
+            <Mail className="w-4 h-4 text-[#0284C7] shrink-0 mt-0.5" />
             <span>
               Email <strong>{firebaseUser.email}</strong> belum terverifikasi. Verifikasi email untuk keamanan akun yang lebih baik.
             </span>
@@ -116,7 +116,7 @@ export function MemberDashboard({
           <button
             type="button"
             onClick={() => onResendVerification()}
-            className="px-3.5 py-1.5 text-xs font-semibold text-amber-950 bg-white border border-amber-300 rounded-lg hover:bg-amber-100/60 transition-colors whitespace-nowrap shrink-0"
+            className="px-3.5 py-1.5 text-xs font-semibold text-[#0369A1] bg-white border border-[#BAE6FD] rounded-lg hover:bg-[#E0F2FE]/60 transition-colors whitespace-nowrap shrink-0"
           >
             Kirim Ulang Email Verifikasi
           </button>
@@ -125,33 +125,33 @@ export function MemberDashboard({
 
       {/* 4-Column Tabular KPI Strip */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-        <div className="bg-white border border-stone-200 rounded-xl px-5 py-4">
-          <p className="text-xs text-stone-500">Pinjaman Aktif</p>
-          <p className="text-2xl font-semibold font-mono tabular-nums text-stone-900 mt-1">
+        <div className="bg-white border border-[#DCE7EE] rounded-xl px-5 py-4">
+          <p className="text-xs text-slate-500">Pinjaman Aktif</p>
+          <p className="text-2xl font-semibold font-mono tabular-nums text-[#0F2740] mt-1">
             {activeLoans.length}
           </p>
         </div>
-        <div className="bg-white border border-stone-200 rounded-xl px-5 py-4">
-          <p className="text-xs text-stone-500">Terlambat Kembali</p>
+        <div className="bg-white border border-[#DCE7EE] rounded-xl px-5 py-4">
+          <p className="text-xs text-slate-500">Terlambat Kembali</p>
           <p
             className={`text-2xl font-semibold font-mono tabular-nums mt-1 ${
-              overdueLoans.length > 0 ? 'text-red-700' : 'text-stone-900'
+              overdueLoans.length > 0 ? 'text-[#B91C1C]' : 'text-[#0F2740]'
             }`}
           >
             {overdueLoans.length}
           </p>
         </div>
-        <div className="bg-white border border-stone-200 rounded-xl px-5 py-4">
-          <p className="text-xs text-stone-500">Selesai Dikembalikan</p>
-          <p className="text-2xl font-semibold font-mono tabular-nums text-stone-900 mt-1">
+        <div className="bg-white border border-[#DCE7EE] rounded-xl px-5 py-4">
+          <p className="text-xs text-slate-500">Selesai Dikembalikan</p>
+          <p className="text-2xl font-semibold font-mono tabular-nums text-[#0F2740] mt-1">
             {returnedCount}
           </p>
         </div>
-        <div className="bg-white border border-stone-200 rounded-xl px-5 py-4">
-          <p className="text-xs text-stone-500">Notifikasi Baru</p>
+        <div className="bg-white border border-[#DCE7EE] rounded-xl px-5 py-4">
+          <p className="text-xs text-slate-500">Notifikasi Baru</p>
           <p
             className={`text-2xl font-semibold font-mono tabular-nums mt-1 ${
-              unreadNotifs.length > 0 ? 'text-[#9A3412]' : 'text-stone-900'
+              unreadNotifs.length > 0 ? 'text-[#B91C1C]' : 'text-[#0F2740]'
             }`}
           >
             {unreadNotifs.length}
@@ -164,11 +164,11 @@ export function MemberDashboard({
         {/* Left: Active Reading List */}
         <div className="lg:col-span-8 space-y-4">
           <div className="flex items-center justify-between">
-            <h3 className="text-lg font-semibold text-stone-900">Bacaan Aktif Anda</h3>
+            <h3 className="text-lg font-semibold text-[#0F2740]">Bacaan Aktif Anda</h3>
             <button
               type="button"
               onClick={() => onNavigate('pinjaman')}
-              className="inline-flex items-center gap-1 text-xs font-medium text-[#9A3412] hover:underline"
+              className="inline-flex items-center gap-1 text-xs font-medium text-[#0369A1] hover:underline"
             >
               Semua pinjaman
               <ArrowRight className="w-3.5 h-3.5" />
@@ -176,18 +176,18 @@ export function MemberDashboard({
           </div>
 
           {activeLoans.length === 0 ? (
-            <div className="bg-white border border-stone-200 rounded-xl p-10 text-center space-y-3">
-              <BookOpen className="w-7 h-7 text-stone-400 mx-auto" />
-              <p className="text-sm font-medium text-stone-900">
+            <div className="bg-white border border-[#DCE7EE] rounded-xl p-10 text-center space-y-3">
+              <BookOpen className="w-7 h-7 text-[#7DD3FC] mx-auto" />
+              <p className="text-sm font-medium text-[#0F2740]">
                 Belum ada buku yang sedang dipinjam
               </p>
-              <p className="text-xs text-stone-500 max-w-sm mx-auto">
-                Telusuri katalog Pustaka Aksara untuk meminjam buku digital dan mulai membaca langsung di dalam aplikasi.
+              <p className="text-xs text-slate-500 max-w-sm mx-auto">
+                Telusuri katalog Tatang Lib untuk meminjam buku digital dan mulai membaca langsung di dalam aplikasi.
               </p>
               <button
                 type="button"
                 onClick={() => onNavigate('katalog')}
-                className="px-4 py-2 text-xs font-medium text-white bg-[#9A3412] rounded-lg hover:bg-[#7C2D12] transition-colors"
+                className="px-4 py-2 text-xs font-medium text-white bg-[#0369A1] rounded-lg hover:bg-[#075985] transition-colors"
               >
                 Cari Buku di Katalog
               </button>
@@ -204,10 +204,10 @@ export function MemberDashboard({
                   <article
                     key={loan.id}
                     className={`bg-white border rounded-xl p-4 sm:p-5 flex gap-4 sm:gap-5 ${
-                      isOverdue ? 'border-red-300' : 'border-stone-200'
+                      isOverdue ? 'border-red-300' : 'border-[#DCE7EE]'
                     }`}
                   >
-                    <div className="w-20 aspect-[3/4] rounded-md overflow-hidden border border-stone-200 shrink-0">
+                    <div className="w-20 aspect-[3/4] rounded-md overflow-hidden border border-[#DCE7EE] shrink-0">
                       <BookCoverImage
                         src={loan.bookCoverUrl}
                         title={loan.bookTitle}
@@ -219,7 +219,7 @@ export function MemberDashboard({
                         <div className="flex flex-wrap items-center gap-2 text-xs">
                           <span
                             className={`inline-flex items-center gap-1 font-medium ${
-                              isOverdue ? 'text-red-700 font-semibold' : 'text-emerald-800'
+                              isOverdue ? 'text-[#B91C1C] font-semibold' : 'text-emerald-800'
                             }`}
                           >
                             {isOverdue ? (
@@ -229,29 +229,29 @@ export function MemberDashboard({
                             )}
                             {detail.overdueLabel}
                           </span>
-                          <span aria-hidden="true" className="text-stone-300">
+                          <span aria-hidden="true" className="text-slate-300">
                             ·
                           </span>
-                          <span className="font-mono tabular-nums text-stone-500">
+                          <span className="font-mono tabular-nums text-slate-500">
                             Tenggat {formatTanggalId(loan.dueAt)}
                           </span>
                         </div>
-                        <h4 className="text-base font-semibold text-stone-900 truncate">
+                        <h4 className="text-base font-semibold text-[#0F2740] truncate">
                           {loan.bookTitle}
                         </h4>
-                        <p className="text-xs text-stone-600">{loan.bookAuthor}</p>
+                        <p className="text-xs text-slate-600">{loan.bookAuthor}</p>
                       </div>
 
                       <div className="space-y-1.5">
-                        <div className="flex items-center justify-between text-[11px] font-mono tabular-nums text-stone-500">
+                        <div className="flex items-center justify-between text-[11px] font-mono tabular-nums text-slate-500">
                           <span>
                             Progres baca: Hal. {loan.lastReadPage} / {totalPages}
                           </span>
                           <span>{progress}%</span>
                         </div>
-                        <div className="h-1.5 bg-stone-100 rounded-full overflow-hidden">
+                        <div className="h-1.5 bg-[#E0F2FE] rounded-full overflow-hidden">
                           <div
-                            className="h-full bg-[#9A3412] rounded-full transition-transform duration-150 origin-left"
+                            className="h-full bg-[#0284C7] rounded-full transition-transform duration-150 origin-left"
                             style={{ transform: `scaleX(${progress / 100})` }}
                           />
                         </div>
@@ -261,7 +261,7 @@ export function MemberDashboard({
                         <button
                           type="button"
                           onClick={() => onOpenReader(loan)}
-                          className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-white bg-[#9A3412] hover:bg-[#7C2D12] rounded-lg transition-colors whitespace-nowrap"
+                          className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-white bg-[#0369A1] hover:bg-[#075985] rounded-lg transition-colors whitespace-nowrap"
                         >
                           <BookOpen className="w-3.5 h-3.5" />
                           Baca PDF
@@ -270,7 +270,7 @@ export function MemberDashboard({
                           type="button"
                           onClick={() => onReturnBook(loan)}
                           disabled={isSuspended}
-                          className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-stone-800 bg-white border border-stone-300 hover:bg-stone-50 disabled:opacity-50 rounded-lg transition-colors whitespace-nowrap"
+                          className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-[#0F2740] bg-white border border-[#CBE0EE] hover:bg-[#EFF7FC] disabled:opacity-50 rounded-lg transition-colors whitespace-nowrap"
                         >
                           <RotateCcw className="w-3.5 h-3.5" />
                           Kembalikan
@@ -286,50 +286,50 @@ export function MemberDashboard({
 
         {/* Right: Recent Notifications & Profile Snapshot */}
         <div className="lg:col-span-4 space-y-6">
-          <div className="bg-white border border-stone-200 rounded-xl p-5 space-y-4">
+          <div className="bg-white border border-[#DCE7EE] rounded-xl p-5 space-y-4">
             <div className="flex items-center justify-between">
-              <h3 className="text-base font-semibold text-stone-900">Ringkasan Akun</h3>
+              <h3 className="text-base font-semibold text-[#0F2740]">Ringkasan Akun</h3>
               <button
                 type="button"
                 onClick={() => onNavigate('profil')}
-                className="text-xs font-medium text-[#9A3412] hover:underline"
+                className="text-xs font-medium text-[#0369A1] hover:underline"
               >
                 Edit
               </button>
             </div>
-            <dl className="divide-y divide-stone-100 text-sm">
+            <dl className="divide-y divide-[#EBF2F7] text-sm">
               <div className="py-2 flex justify-between gap-4">
-                <dt className="text-stone-500">Email</dt>
-                <dd className="text-stone-900 truncate font-medium">{firebaseUser.email}</dd>
+                <dt className="text-slate-500">Email</dt>
+                <dd className="text-[#0F2740] truncate font-medium">{firebaseUser.email}</dd>
               </div>
               <div className="py-2 flex justify-between gap-4">
-                <dt className="text-stone-500">Peran</dt>
-                <dd className="text-stone-900 font-medium">
+                <dt className="text-slate-500">Peran</dt>
+                <dd className="text-[#0F2740] font-medium">
                   {profile?.role === 'admin' ? 'Administrator' : 'Anggota (Member)'}
                 </dd>
               </div>
               <div className="py-2 flex justify-between gap-4">
-                <dt className="text-stone-500">Status</dt>
-                <dd className={isSuspended ? 'text-red-700 font-semibold' : 'text-emerald-800 font-medium'}>
+                <dt className="text-slate-500">Status</dt>
+                <dd className={isSuspended ? 'text-[#B91C1C] font-semibold' : 'text-emerald-800 font-medium'}>
                   {isSuspended ? 'Ditangguhkan' : 'Aktif'}
                 </dd>
               </div>
               <div className="py-2 flex justify-between gap-4">
-                <dt className="text-stone-500">Bergabung</dt>
-                <dd className="text-stone-700 font-mono tabular-nums text-xs">
+                <dt className="text-slate-500">Bergabung</dt>
+                <dd className="text-slate-700 font-mono tabular-nums text-xs">
                   {formatTanggalId(profile?.createdAt)}
                 </dd>
               </div>
             </dl>
           </div>
 
-          <div className="bg-white border border-stone-200 rounded-xl p-5 space-y-4">
+          <div className="bg-white border border-[#DCE7EE] rounded-xl p-5 space-y-4">
             <div className="flex items-center justify-between">
-              <h3 className="text-base font-semibold text-stone-900">Notifikasi Terbaru</h3>
+              <h3 className="text-base font-semibold text-[#0F2740]">Notifikasi Terbaru</h3>
               <button
                 type="button"
                 onClick={() => onNavigate('notifikasi')}
-                className="text-xs font-medium text-[#9A3412] hover:underline"
+                className="text-xs font-medium text-[#0369A1] hover:underline"
               >
                 Lihat semua
               </button>
@@ -337,18 +337,18 @@ export function MemberDashboard({
 
             {notifications.length === 0 ? (
               <div className="py-6 text-center space-y-1.5">
-                <Bell className="w-5 h-5 text-stone-400 mx-auto" />
-                <p className="text-xs text-stone-500">Belum ada pengingat keterlambatan.</p>
+                <Bell className="w-5 h-5 text-[#7DD3FC] mx-auto" />
+                <p className="text-xs text-slate-500">Belum ada pengingat keterlambatan.</p>
               </div>
             ) : (
-              <div className="divide-y divide-stone-100">
+              <div className="divide-y divide-[#EBF2F7]">
                 {notifications.slice(0, 3).map((notif) => (
                   <div key={notif.id} className="py-3 space-y-1">
-                    <p className="text-xs font-semibold text-stone-900 line-clamp-1">
+                    <p className="text-xs font-semibold text-[#0F2740] line-clamp-1">
                       {notif.title}
                     </p>
-                    <p className="text-xs text-stone-600 line-clamp-2">{notif.message}</p>
-                    <p className="text-[11px] font-mono tabular-nums text-stone-400">
+                    <p className="text-xs text-slate-600 line-clamp-2">{notif.message}</p>
+                    <p className="text-[11px] font-mono tabular-nums text-slate-400">
                       {formatTanggalId(notif.createdAt, true)}
                     </p>
                   </div>

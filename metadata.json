@@ -1,6 +1,6 @@
 {
-  "name": "Pustaka Aksara",
-  "description": "Perpustakaan digital untuk peminjaman buku daring, pembaca PDF terintegrasi, unggah koleksi admin, dan notifikasi keterlambatan otomatis.",
+  "name": "Tatang Lib",
+  "description": "Tatang Lib adalah perpustakaan digital untuk peminjaman buku daring, pembaca PDF terintegrasi, unggah koleksi admin, dan notifikasi keterlambatan otomatis.",
   "requestFramePermissions": [],
   "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
 }
