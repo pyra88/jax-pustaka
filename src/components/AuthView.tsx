@@ -11,6 +11,8 @@ import {
   ShieldCheck,
   UserPlus,
 } from 'lucide-react';
+import { TatangLibLogo } from './AppSidebar';
+import type { SiteBrandingPayload } from '../types';
 
 export type AuthMode = 'login' | 'register' | 'admin-login';
 
@@ -26,6 +28,7 @@ interface AuthViewProps {
   onGoogleLogin: (intent: 'member' | 'admin') => Promise<void>;
   onResetPassword: (email: string) => Promise<void>;
   onBackToCatalog: () => void;
+  branding?: SiteBrandingPayload;
 }
 
 export function AuthView({
@@ -40,6 +43,7 @@ export function AuthView({
   onGoogleLogin,
   onResetPassword,
   onBackToCatalog,
+  branding,
 }: AuthViewProps) {
   const [displayName, setDisplayName] = useState('');
   const [email, setEmail] = useState('');
@@ -119,6 +123,39 @@ export function AuthView({
           }`}
         >
           <div className="space-y-4">
+            {(!branding?.placements?.login || branding.placements.login.enabled) && (
+              <div
+                className={`flex flex-col gap-3 ${
+                  branding?.placements?.login?.align === 'center'
+                    ? 'items-center text-center'
+                    : branding?.placements?.login?.align === 'right'
+                      ? 'items-end text-right'
+                      : 'items-start'
+                }`}
+              >
+                <div
+                  className={
+                    isAdminPortal
+                      ? 'px-3 py-2 rounded-xl bg-white/95 text-[#0F2740] inline-flex'
+                      : 'inline-flex'
+                  }
+                >
+                  <TatangLibLogo branding={branding} placement="login" />
+                </div>
+                {branding?.placements?.login?.showHeaderImage && branding.headerImageUrl && (
+                  <img
+                    src={branding.headerImageUrl}
+                    alt={branding.headerImageAlt || 'Banner Tatang Lib'}
+                    referrerPolicy="no-referrer"
+                    className={`w-full h-28 rounded-lg border border-[#CBE0EE]/60 ${
+                      branding.placements.login.objectFit === 'contain'
+                        ? 'object-contain bg-white/80 p-1'
+                        : 'object-cover'
+                    }`}
+                  />
+                )}
+              </div>
+            )}
             <div className="inline-flex items-center gap-2">
               <span
                 className={`w-2 h-2 rounded-full ${

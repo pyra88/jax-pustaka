@@ -102,7 +102,7 @@ service cloud.firestore {
         data.year is int && data.year >= 1400 && data.year <= 2100 &&
         data.pageCount is int && data.pageCount >= 1 && data.pageCount <= 20000 &&
         data.synopsis is string && data.synopsis.size() >= 1 && data.synopsis.size() <= 1500 &&
-        data.coverUrl is string && data.coverUrl.size() >= 1 && data.coverUrl.size() <= 500 &&
+        data.coverUrl is string && data.coverUrl.size() <= 1200 &&
         data.pdfFileId is string && data.pdfFileId.size() >= 5 && data.pdfFileId.size() <= 160 &&
         data.pdfFileId.matches('^[a-zA-Z0-9_.\\-]+\\.pdf$') &&
         data.pdfFileName is string && data.pdfFileName.size() >= 1 && data.pdfFileName.size() <= 200 &&
@@ -131,7 +131,7 @@ service cloud.firestore {
         isValidId(data.userId) &&
         data.bookTitle is string && data.bookTitle.size() >= 1 && data.bookTitle.size() <= 200 &&
         data.bookAuthor is string && data.bookAuthor.size() >= 1 && data.bookAuthor.size() <= 120 &&
-        data.bookCoverUrl is string && data.bookCoverUrl.size() >= 1 && data.bookCoverUrl.size() <= 500 &&
+        data.bookCoverUrl is string && data.bookCoverUrl.size() <= 1200 &&
         data.pdfFileId is string && data.pdfFileId.size() >= 5 && data.pdfFileId.size() <= 160 &&
         data.pdfFileId.matches('^[a-zA-Z0-9_.\\-]+\\.pdf$') &&
         data.userName is string && data.userName.size() >= 1 && data.userName.size() <= 120 &&
@@ -191,7 +191,7 @@ service cloud.firestore {
         data.bookTitle is string && data.bookTitle.size() >= 1 && data.bookTitle.size() <= 200 &&
         data.bookAuthor is string && data.bookAuthor.size() >= 1 && data.bookAuthor.size() <= 120 &&
         data.bookCategory is string && data.bookCategory.size() >= 1 && data.bookCategory.size() <= 80 &&
-        data.bookCoverUrl is string && data.bookCoverUrl.size() >= 1 && data.bookCoverUrl.size() <= 500 &&
+        data.bookCoverUrl is string && data.bookCoverUrl.size() <= 1200 &&
         data.createdAt is timestamp;
     }
 
@@ -210,7 +210,7 @@ service cloud.firestore {
         isValidId(data.userId) &&
         data.bookTitle is string && data.bookTitle.size() >= 1 && data.bookTitle.size() <= 200 &&
         data.bookAuthor is string && data.bookAuthor.size() >= 1 && data.bookAuthor.size() <= 120 &&
-        data.bookCoverUrl is string && data.bookCoverUrl.size() >= 1 && data.bookCoverUrl.size() <= 500 &&
+        data.bookCoverUrl is string && data.bookCoverUrl.size() <= 1200 &&
         data.userName is string && data.userName.size() >= 1 && data.userName.size() <= 120 &&
         data.userEmail is string && data.userEmail.size() >= 3 && data.userEmail.size() <= 180 &&
         data.status is string && data.status in ['pending', 'approved', 'queued', 'ready', 'rejected', 'expired', 'cancelled'] &&
@@ -2222,6 +2222,130 @@ service cloud.firestore {
         incoming().userId == request.auth.uid &&
         incoming().createdAt == request.time;
       allow update, delete: if false;
+    }
+
+    // =========================================================================
+    // ADMIN REVISION: MEDIA LIBRARY, BERANDA VISUAL, IDENTITAS WEBSITE
+    // =========================================================================
+
+    function isValidMediaAsset(data) {
+      return data.keys().hasAll([
+          'id', 'name', 'category', 'downloadUrl', 'storagePath',
+          'fileName', 'mimeType', 'fileSizeBytes', 'uploadedBy', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'id', 'name', 'category', 'downloadUrl', 'storagePath',
+          'fileName', 'mimeType', 'fileSizeBytes', 'uploadedBy', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidId(data.id) &&
+        data.name is string && data.name.size() >= 1 && data.name.size() <= 160 &&
+        data.category is string && data.category in [
+          'sampul_buku', 'foto_beranda', 'logo', 'header', 'aset_3d', 'lainnya'
+        ] &&
+        data.downloadUrl is string && data.downloadUrl.size() >= 1 && data.downloadUrl.size() <= 1200 &&
+        data.storagePath is string && data.storagePath.size() >= 1 && data.storagePath.size() <= 400 &&
+        data.fileName is string && data.fileName.size() >= 1 && data.fileName.size() <= 200 &&
+        data.mimeType is string && data.mimeType.size() >= 1 && data.mimeType.size() <= 80 &&
+        data.fileSizeBytes is int && data.fileSizeBytes >= 1 && data.fileSizeBytes <= 26214400 &&
+        isValidId(data.uploadedBy) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidHomeAppearancePayload(p) {
+      return p is map &&
+        p.keys().hasAll(['heroImageUrl', 'heroCaption', 'heroEyebrow', 'showCarousel', 'slides']) &&
+        p.keys().hasOnly(['heroImageUrl', 'heroCaption', 'heroEyebrow', 'showCarousel', 'slides']) &&
+        p.heroImageUrl is string && p.heroImageUrl.size() <= 1200 &&
+        p.heroCaption is string && p.heroCaption.size() <= 300 &&
+        p.heroEyebrow is string && p.heroEyebrow.size() <= 160 &&
+        p.showCarousel is bool &&
+        p.slides is list && p.slides.size() <= 20;
+    }
+
+    function isValidHomeAppearance(data) {
+      return data.keys().hasAll(['id', 'status', 'draft', 'published', 'updatedBy', 'updatedAt']) &&
+        data.keys().hasOnly(['id', 'status', 'draft', 'published', 'updatedBy', 'publishedAt', 'updatedAt']) &&
+        data.id == 'default' &&
+        data.status is string && data.status in ['draft', 'published'] &&
+        isValidHomeAppearancePayload(data.draft) &&
+        isValidHomeAppearancePayload(data.published) &&
+        isValidId(data.updatedBy) &&
+        (!('publishedAt' in data) || data.publishedAt is timestamp) &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidSiteBrandingPayload(p) {
+      return p is map &&
+        p.keys().hasAll([
+          'logoUrl', 'logoAlt', 'brandName', 'brandTagline',
+          'headerImageUrl', 'headerImageAlt', 'headerOverlayText', 'placements'
+        ]) &&
+        p.keys().hasOnly([
+          'logoUrl', 'logoAlt', 'brandName', 'brandTagline',
+          'headerImageUrl', 'headerImageAlt', 'headerOverlayText', 'placements'
+        ]) &&
+        p.logoUrl is string && p.logoUrl.size() <= 1200 &&
+        p.logoAlt is string && p.logoAlt.size() <= 160 &&
+        p.brandName is string && p.brandName.size() >= 1 && p.brandName.size() <= 120 &&
+        p.brandTagline is string && p.brandTagline.size() <= 200 &&
+        p.headerImageUrl is string && p.headerImageUrl.size() <= 1200 &&
+        p.headerImageAlt is string && p.headerImageAlt.size() <= 160 &&
+        p.headerOverlayText is string && p.headerOverlayText.size() <= 200 &&
+        p.placements is map;
+    }
+
+    function isValidSiteBranding(data) {
+      return data.keys().hasAll(['id', 'status', 'draft', 'published', 'updatedBy', 'updatedAt']) &&
+        data.keys().hasOnly(['id', 'status', 'draft', 'published', 'updatedBy', 'publishedAt', 'updatedAt']) &&
+        data.id == 'default' &&
+        data.status is string && data.status in ['draft', 'published'] &&
+        isValidSiteBrandingPayload(data.draft) &&
+        isValidSiteBrandingPayload(data.published) &&
+        isValidId(data.updatedBy) &&
+        (!('publishedAt' in data) || data.publishedAt is timestamp) &&
+        data.updatedAt is timestamp;
+    }
+
+    match /mediaAssets/{assetId} {
+      allow get: if isValidId(assetId) && isAdmin();
+      allow list: if isAdmin();
+      allow create: if isValidId(assetId) &&
+        isAdmin() &&
+        isValidMediaAsset(incoming()) &&
+        incoming().id == assetId &&
+        incoming().uploadedBy == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isValidId(assetId) &&
+        isAdmin() &&
+        isValidMediaAsset(incoming()) &&
+        incoming().id == existing().id &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time;
+      allow delete: if isValidId(assetId) && isAdmin();
+    }
+
+    match /homeAppearance/{cfgId} {
+      allow get: if cfgId == 'default';
+      allow list: if true;
+      allow create, update: if cfgId == 'default' &&
+        isAdmin() &&
+        isValidHomeAppearance(incoming()) &&
+        incoming().updatedBy == request.auth.uid &&
+        incoming().updatedAt == request.time;
+      allow delete: if false;
+    }
+
+    match /siteBranding/{cfgId} {
+      allow get: if cfgId == 'default';
+      allow list: if true;
+      allow create, update: if cfgId == 'default' &&
+        isAdmin() &&
+        isValidSiteBranding(incoming()) &&
+        incoming().updatedBy == request.auth.uid &&
+        incoming().updatedAt == request.time;
+      allow delete: if false;
     }
   }
 }

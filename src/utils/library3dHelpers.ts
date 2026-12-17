@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import type { BuildingRoomCategory, LibraryBookshelf } from '../types';
+import type { BuildingFacility, BuildingRoomCategory, LibraryBookshelf } from '../types';
 
 export function detectSoftwareWebGL(): boolean {
   try {
@@ -384,6 +384,142 @@ export function buildRoomProp(category: BuildingRoomCategory, w: number, d: numb
   }
 
   return null;
+}
+
+export function buildFacilityGroup(
+  facility: BuildingFacility,
+  isHighlighted = false
+): THREE.Group {
+  const g = new THREE.Group();
+  g.name = `facility_${facility.id}`;
+  g.userData = { kind: 'facility', id: facility.id, floorId: facility.floorId };
+
+  const fType = facility.facilityType || (
+    /tangga/i.test(facility.name) || facility.iconKey === 'stairs' ? 'tangga'
+      : /lift|elevator/i.test(facility.name) || facility.iconKey === 'lift' ? 'lift'
+      : /opac/i.test(facility.name) || facility.iconKey === 'search' ? 'opac'
+      : /komputer|pc|multimedia/i.test(facility.name) || facility.iconKey === 'monitor' ? 'komputer'
+      : /meja layanan|resepsionis|sirkulasi/i.test(facility.name) || facility.iconKey === 'desk' ? 'layanan'
+      : /sofa|lounge/i.test(facility.name) ? 'sofa'
+      : /kursi|chair/i.test(facility.name) ? 'kursi'
+      : /meja|table/i.test(facility.name) ? 'meja'
+      : 'lainnya'
+  );
+
+  const primary = isHighlighted ? '#0284C7' : facility.color || '#0369A1';
+  const matPrimary = new THREE.MeshStandardMaterial({
+    color: primary,
+    roughness: 0.45,
+    emissive: isHighlighted ? new THREE.Color('#0284C7') : new THREE.Color('#000000'),
+    emissiveIntensity: isHighlighted ? 0.35 : 0,
+  });
+  const matWood = new THREE.MeshStandardMaterial({ color: facility.color || '#C99B6B', roughness: 0.62 });
+  const matCream = new THREE.MeshStandardMaterial({ color: '#FAF6EE', roughness: 0.5 });
+
+  if (fType === 'meja') {
+    const top = new THREE.Mesh(new THREE.BoxGeometry(2.0, 0.1, 1.1), matWood);
+    top.position.y = 0.76;
+    top.castShadow = true;
+    g.add(top);
+    [[-0.85, -0.42], [0.85, -0.42], [-0.85, 0.42], [0.85, 0.42]].forEach(([lx, lz]) => {
+      const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.75, 8), matPrimary);
+      leg.position.set(lx, 0.375, lz);
+      g.add(leg);
+    });
+  } else if (fType === 'kursi') {
+    const seat = new THREE.Mesh(new THREE.BoxGeometry(0.65, 0.09, 0.65), matPrimary);
+    seat.position.y = 0.45;
+    seat.castShadow = true;
+    g.add(seat);
+    const back = new THREE.Mesh(new THREE.BoxGeometry(0.65, 0.55, 0.08), matPrimary);
+    back.position.set(0, 0.75, -0.28);
+    g.add(back);
+    [[-0.25, -0.25], [0.25, -0.25], [-0.25, 0.25], [0.25, 0.25]].forEach(([lx, lz]) => {
+      const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 0.44, 6), matWood);
+      leg.position.set(lx, 0.22, lz);
+      g.add(leg);
+    });
+  } else if (fType === 'sofa') {
+    const base = new THREE.Mesh(new THREE.BoxGeometry(1.9, 0.42, 0.85), matPrimary);
+    base.position.y = 0.26;
+    base.castShadow = true;
+    g.add(base);
+    const back = new THREE.Mesh(new THREE.BoxGeometry(1.9, 0.55, 0.18), matPrimary);
+    back.position.set(0, 0.65, -0.34);
+    g.add(back);
+    [-0.86, 0.86].forEach((ax) => {
+      const arm = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.35, 0.85), matCream);
+      arm.position.set(ax, 0.52, 0);
+      g.add(arm);
+    });
+  } else if (fType === 'opac' || fType === 'komputer') {
+    const desk = new THREE.Mesh(new THREE.BoxGeometry(1.3, 0.85, 0.75), matCream);
+    desk.position.y = 0.425;
+    desk.castShadow = true;
+    g.add(desk);
+    const monitor = new THREE.Mesh(
+      new THREE.BoxGeometry(0.62, 0.44, 0.07),
+      new THREE.MeshStandardMaterial({ color: '#0F2740', roughness: 0.3, metalness: 0.45 })
+    );
+    monitor.position.set(0, 1.15, -0.05);
+    g.add(monitor);
+    const screen = new THREE.Mesh(
+      new THREE.PlaneGeometry(0.54, 0.36),
+      new THREE.MeshStandardMaterial({ color: '#38BDF8', emissive: '#0284C7', emissiveIntensity: 0.45 })
+    );
+    screen.position.set(0, 1.15, -0.01);
+    g.add(screen);
+  } else if (fType === 'layanan') {
+    const body = new THREE.Mesh(new THREE.BoxGeometry(2.6, 1.0, 1.0), matPrimary);
+    body.position.y = 0.5;
+    body.castShadow = true;
+    g.add(body);
+    const counter = new THREE.Mesh(new THREE.BoxGeometry(2.75, 0.1, 1.16), matCream);
+    counter.position.y = 1.05;
+    g.add(counter);
+  } else if (fType === 'tangga') {
+    for (let i = 0; i < 6; i += 1) {
+      const sh = 0.32 + i * 0.28;
+      const step = new THREE.Mesh(new THREE.BoxGeometry(1.6, sh, 0.38), matWood);
+      step.position.set(0, sh / 2, -0.9 + i * 0.38);
+      step.castShadow = true;
+      g.add(step);
+    }
+  } else if (fType === 'lift') {
+    const shaft = new THREE.Mesh(
+      new THREE.BoxGeometry(1.8, 2.8, 1.6),
+      new THREE.MeshStandardMaterial({ color: '#CBD5E1', roughness: 0.35, metalness: 0.3 })
+    );
+    shaft.position.y = 1.4;
+    shaft.castShadow = true;
+    g.add(shaft);
+    const door = new THREE.Mesh(new THREE.PlaneGeometry(1.1, 2.2), matPrimary);
+    door.position.set(0, 1.1, 0.81);
+    g.add(door);
+  } else {
+    const pillar = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.36, 1.0, 12), matPrimary);
+    pillar.position.y = 0.5;
+    pillar.castShadow = true;
+    g.add(pillar);
+    const cap = new THREE.Mesh(new THREE.SphereGeometry(0.24, 12, 10), matCream);
+    cap.position.y = 1.15;
+    g.add(cap);
+  }
+
+  if (isHighlighted) {
+    const ring = new THREE.Mesh(
+      new THREE.RingGeometry(0.85, 1.08, 28),
+      new THREE.MeshBasicMaterial({ color: '#DC2626', side: THREE.DoubleSide })
+    );
+    ring.rotation.x = -Math.PI / 2;
+    ring.position.y = 0.05;
+    g.add(ring);
+  }
+
+  const s = Math.max(0.4, Math.min(3, facility.scale ?? 1));
+  g.scale.setScalar(s);
+  g.rotation.y = ((facility.rotationY || 0) * Math.PI) / 180;
+  return g;
 }
 
 export function disposeObjectTree(root: THREE.Object3D): void {

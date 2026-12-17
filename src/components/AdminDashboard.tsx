@@ -8,6 +8,7 @@ import {
   Clock,
   Edit3,
   FileText,
+  Image as ImageIcon,
   Lock,
   Plus,
   RotateCcw,
@@ -46,12 +47,16 @@ import type {
   DailyRewardDefinition,
   DailyRewardSettings,
   FavoriteItem,
+  HomeAppearancePayload,
+  HomeAppearanceSettings,
   LevelConfig,
   LibraryBookshelf,
   LibraryBuilding,
   LibraryNotification,
   LiteracyQuiz,
   Loan,
+  MediaAssetCategory,
+  MediaAssetItem,
   MemberAchievement,
   MemberReadingRoom,
   QuestParticipant,
@@ -73,6 +78,8 @@ import type {
   SearchAnalytic,
   SearchSettings,
   ShelfConfig,
+  SiteBrandingPayload,
+  SiteBrandingSettings,
   UserBadge,
   UserProfile,
   UserRole,
@@ -112,6 +119,12 @@ import {
   AdminAchievementsTab,
   AdminDailyRewardsTab,
 } from './AdminPhaseFourPanels';
+import {
+  AdminHomeAppearanceTab,
+  AdminMediaLibraryTab,
+  AdminSiteBrandingTab,
+} from './AdminVisualMediaPanels';
+import { validateImageFile } from '../utils/mediaStorage';
 
 interface AdminDashboardProps {
   firebaseUser: User | null;
@@ -296,11 +309,23 @@ interface AdminDashboardProps {
   onDeleteShelf: (id: string) => Promise<void>;
   onLinkShelfBook: (shelfId: string, bookId: string) => Promise<void>;
   onUnlinkShelfBook: (linkId: string) => Promise<void>;
+  onMoveShelfBook: (link: BookshelfBookLink, targetShelfId: string) => Promise<void>;
   onSaveFacility: (f: BuildingFacility) => Promise<void>;
   onDeleteFacility: (id: string) => Promise<void>;
   onSaveAsset: (a: Omit<BuildingAssetItem, 'uploadedBy' | 'createdAt'>) => Promise<void>;
   onDeleteAsset: (id: string) => Promise<void>;
   onSeedDemoBuilding: () => Promise<void>;
+  // Admin Revision: Visual, Branding, & Media Library
+  mediaAssets: MediaAssetItem[];
+  homeAppearance: HomeAppearanceSettings;
+  siteBranding: SiteBrandingSettings;
+  onUploadMedia: (file: File, category: MediaAssetCategory, name?: string) => Promise<MediaAssetItem>;
+  onReplaceMediaFile: (asset: MediaAssetItem, file: File) => Promise<void>;
+  onDeleteMedia: (asset: MediaAssetItem) => Promise<void>;
+  onSaveHomeDraft: (draft: HomeAppearancePayload) => Promise<void>;
+  onPublishHome: (payload: HomeAppearancePayload) => Promise<void>;
+  onSaveBrandingDraft: (draft: SiteBrandingPayload) => Promise<void>;
+  onPublishBranding: (payload: SiteBrandingPayload) => Promise<void>;
   onOpenMemberProfile: () => void;
   onGoToAdminLogin: () => void;
 }
@@ -434,11 +459,22 @@ export function AdminDashboard({
   onDeleteShelf,
   onLinkShelfBook,
   onUnlinkShelfBook,
+  onMoveShelfBook,
   onSaveFacility,
   onDeleteFacility,
   onSaveAsset,
   onDeleteAsset,
   onSeedDemoBuilding,
+  mediaAssets,
+  homeAppearance,
+  siteBranding,
+  onUploadMedia,
+  onReplaceMediaFile,
+  onDeleteMedia,
+  onSaveHomeDraft,
+  onPublishHome,
+  onSaveBrandingDraft,
+  onPublishBranding,
   onOpenMemberProfile,
   onGoToAdminLogin,
 }: AdminDashboardProps) {
@@ -482,6 +518,10 @@ export function AdminDashboard({
   const [editCoverUrl, setEditCoverUrl] = useState(COVER_PRESETS[0].url);
   const [savingEdit, setSavingEdit] = useState(false);
   const [editError, setEditError] = useState<string | null>(null);
+  const [coverUploading, setCoverUploading] = useState<'new' | 'edit' | 'quick' | null>(null);
+  const [quickCoverBook, setQuickCoverBook] = useState<Book | null>(null);
+  const [quickCoverUrl, setQuickCoverUrl] = useState('');
+  const [quickCoverError, setQuickCoverError] = useState<string | null>(null);
 
   const categoryChoices = useMemo(
     () => (categories.length > 0 ? categories.map((c) => c.name) : CATEGORIES),
@@ -1112,8 +1152,58 @@ export function AdminDashboard({
 
               <div className="space-y-2.5">
                 <label className="block text-sm font-semibold text-[#0F2740]">
-                  Pilih Sampul Edisi
+                  Sampul Buku (Unggah Sendiri atau Pilih Preset)
                 </label>
+                <div className="flex items-start gap-3 p-3 rounded-xl border border-[#DCE7EE] bg-[#FAF6EE]/60">
+                  <div className="w-16 h-22 rounded-lg overflow-hidden border border-[#CBE0EE] bg-white shrink-0 flex items-center justify-center">
+                    {coverUrl ? (
+                      <img src={coverUrl} alt="Preview sampul" className="w-full h-full object-cover" />
+                    ) : (
+                      <ImageIcon className="w-5 h-5 text-slate-300" />
+                    )}
+                  </div>
+                  <div className="space-y-1.5 text-xs flex-1">
+                    <label className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#0284C7] text-white font-semibold cursor-pointer hover:bg-[#0369A1]">
+                      <Upload className="w-3.5 h-3.5" />
+                      {coverUploading === 'new' ? 'Mengunggah...' : 'Unggah Sampul Sendiri'}
+                      <input
+                        type="file"
+                        accept="image/png,image/jpeg,image/webp,image/gif"
+                        className="sr-only"
+                        onChange={async (e) => {
+                          const file = e.target.files?.[0];
+                          e.target.value = '';
+                          if (!file) return;
+                          const err = validateImageFile(file);
+                          if (err) {
+                            setUploadStatus({ type: 'err', text: err });
+                            return;
+                          }
+                          setCoverUploading('new');
+                          try {
+                            const item = await onUploadMedia(file, 'sampul_buku', title || file.name);
+                            setCoverUrl(item.downloadUrl);
+                            setUploadStatus({ type: 'ok', text: 'Sampul buku berhasil diunggah ke Firebase Storage.' });
+                          } catch (err2) {
+                            setUploadStatus({ type: 'err', text: err2 instanceof Error ? err2.message : 'Gagal mengunggah sampul.' });
+                          } finally {
+                            setCoverUploading(null);
+                          }
+                        }}
+                      />
+                    </label>
+                    <p className="text-[11px] text-slate-500">PNG/JPG/WebP/GIF · Maks 5 MB</p>
+                    {coverUrl && (
+                      <button
+                        type="button"
+                        onClick={() => setCoverUrl('')}
+                        className="text-[#B91C1C] font-semibold hover:underline"
+                      >
+                        Hapus sampul terpilih
+                      </button>
+                    )}
+                  </div>
+                </div>
                 <div className="grid grid-cols-2 gap-3">
                   {COVER_PRESETS.map((preset) => {
                     const selected = coverUrl === preset.url;
@@ -1342,6 +1432,19 @@ export function AdminDashboard({
                     </td>
                     <td className="py-3 px-4 text-right whitespace-nowrap">
                       <div className="inline-flex items-center gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setQuickCoverBook(book);
+                            setQuickCoverUrl(book.coverUrl || '');
+                            setQuickCoverError(null);
+                          }}
+                          aria-label={`Ganti sampul ${book.title}`}
+                          title="Atur / ganti sampul buku"
+                          className="p-1.5 text-[#0284C7] hover:bg-[#E0F2FE] rounded transition-colors"
+                        >
+                          <ImageIcon className="w-4 h-4" />
+                        </button>
                         <button
                           type="button"
                           onClick={() => openEditBook(book)}
@@ -1939,11 +2042,42 @@ export function AdminDashboard({
           onDeleteShelf={onDeleteShelf}
           onLinkBook={onLinkShelfBook}
           onUnlinkBook={onUnlinkShelfBook}
+          onMoveBook={onMoveShelfBook}
           onSaveFacility={onSaveFacility}
           onDeleteFacility={onDeleteFacility}
           onSaveAsset={onSaveAsset}
           onDeleteAsset={onDeleteAsset}
           onSeedDemo={onSeedDemoBuilding}
+        />
+      )}
+      {activeTab === 'beranda-visual' && (
+        <AdminHomeAppearanceTab
+          settings={homeAppearance}
+          mediaAssets={mediaAssets}
+          onUploadMedia={onUploadMedia}
+          onSaveDraft={onSaveHomeDraft}
+          onPublish={onPublishHome}
+        />
+      )}
+      {activeTab === 'identitas-brand' && (
+        <AdminSiteBrandingTab
+          settings={siteBranding}
+          mediaAssets={mediaAssets}
+          onUploadMedia={onUploadMedia}
+          onSaveDraft={onSaveBrandingDraft}
+          onPublish={onPublishBranding}
+        />
+      )}
+      {activeTab === 'media-library' && (
+        <AdminMediaLibraryTab
+          mediaAssets={mediaAssets}
+          books={books}
+          homeAppearance={homeAppearance}
+          siteBranding={siteBranding}
+          buildingAssets={buildingAssets}
+          onUploadMedia={onUploadMedia}
+          onReplaceMediaFile={onReplaceMediaFile}
+          onDeleteMedia={onDeleteMedia}
         />
       )}
       {(activeTab === 'reading-room' || activeTab === 'dekorasi') && (
@@ -2022,6 +2156,70 @@ export function AdminDashboard({
             </div>
 
             <form onSubmit={handleSaveEditBook} className="p-6 overflow-y-auto space-y-4">
+              {/* Book Cover Editor inside Edit Modal */}
+              <div className="flex flex-wrap items-center gap-4 p-3.5 rounded-xl border border-[#DCE7EE] bg-[#FAF6EE]/60">
+                <div className="w-16 h-24 rounded-lg overflow-hidden border border-[#CBE0EE] bg-white shrink-0 flex items-center justify-center">
+                  {editCoverUrl ? (
+                    <img src={editCoverUrl} alt="Preview sampul buku" className="w-full h-full object-cover" />
+                  ) : (
+                    <ImageIcon className="w-5 h-5 text-slate-300" />
+                  )}
+                </div>
+                <div className="space-y-1.5 text-xs flex-1 min-w-[200px]">
+                  <p className="font-semibold text-[#0F2740]">Sampul Buku Saat Ini</p>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <label className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#0284C7] text-white font-semibold cursor-pointer hover:bg-[#0369A1]">
+                      <Upload className="w-3.5 h-3.5" />
+                      {coverUploading === 'edit' ? 'Mengunggah...' : 'Unggah / Ganti Sampul'}
+                      <input
+                        type="file"
+                        accept="image/png,image/jpeg,image/webp,image/gif"
+                        className="sr-only"
+                        onChange={async (e) => {
+                          const file = e.target.files?.[0];
+                          e.target.value = '';
+                          if (!file) return;
+                          const err = validateImageFile(file);
+                          if (err) {
+                            setEditError(err);
+                            return;
+                          }
+                          setCoverUploading('edit');
+                          setEditError(null);
+                          try {
+                            const item = await onUploadMedia(file, 'sampul_buku', editTitle || file.name);
+                            setEditCoverUrl(item.downloadUrl);
+                          } catch (err2) {
+                            setEditError(err2 instanceof Error ? err2.message : 'Gagal mengunggah sampul.');
+                          } finally {
+                            setCoverUploading(null);
+                          }
+                        }}
+                      />
+                    </label>
+                    {editingBook && editCoverUrl !== editingBook.coverUrl && (
+                      <button
+                        type="button"
+                        onClick={() => setEditCoverUrl(editingBook.coverUrl)}
+                        className="px-2.5 py-1.5 rounded-lg border border-[#CBE0EE] bg-white text-[#0369A1] font-medium"
+                      >
+                        Reset Sampul Awal
+                      </button>
+                    )}
+                    {editCoverUrl && (
+                      <button
+                        type="button"
+                        onClick={() => setEditCoverUrl('')}
+                        className="text-[#B91C1C] font-semibold hover:underline"
+                      >
+                        Hapus Sampul
+                      </button>
+                    )}
+                  </div>
+                  <p className="text-[11px] text-slate-500">Format PNG/JPG/WebP/GIF · Maks 5 MB · Tersimpan di Firebase Storage</p>
+                </div>
+              </div>
+
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div className="sm:col-span-2 space-y-1.5">
                   <label htmlFor="edit-title" className="block text-xs font-medium text-[#0F2740]">
@@ -2322,6 +2520,111 @@ export function AdminDashboard({
                 className="px-4 py-2 text-sm font-medium text-white bg-[#B91C1C] rounded-lg hover:bg-[#991B1B]"
               >
                 Ya, Hapus
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+      {/* Quick Cover Replacement Modal (tanpa edit metadata atau upload ulang PDF) */}
+      {quickCoverBook && (
+        <div className="fixed inset-0 z-50 bg-[#0F2740]/50 backdrop-blur-[2px] flex items-center justify-center p-4" role="dialog" aria-modal="true">
+          <div className="bg-white border border-[#CBE0EE] rounded-xl max-w-md w-full p-6 space-y-4 shadow-xl">
+            <div className="flex items-start justify-between gap-2">
+              <div>
+                <h3 className="text-base font-semibold text-[#0F2740]">Atur Sampul Buku</h3>
+                <p className="text-xs text-slate-500 truncate max-w-xs">{quickCoverBook.title}</p>
+              </div>
+              <button type="button" onClick={() => setQuickCoverBook(null)} className="text-slate-400 hover:text-[#0F2740]">
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <div className="flex items-center gap-4">
+              <div className="w-24 h-34 rounded-lg overflow-hidden border border-[#CBE0EE] bg-[#EFF7FC] flex items-center justify-center shrink-0">
+                {quickCoverUrl ? (
+                  <img src={quickCoverUrl} alt="Preview sampul" className="w-full h-full object-cover" />
+                ) : (
+                  <ImageIcon className="w-6 h-6 text-slate-300" />
+                )}
+              </div>
+              <div className="space-y-2 text-xs flex-1">
+                <label className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-[#0284C7] text-white font-semibold cursor-pointer hover:bg-[#0369A1]">
+                  <Upload className="w-3.5 h-3.5" />
+                  {coverUploading === 'quick' ? 'Mengunggah...' : 'Pilih Gambar Baru'}
+                  <input
+                    type="file"
+                    accept="image/png,image/jpeg,image/webp,image/gif"
+                    className="sr-only"
+                    onChange={async (e) => {
+                      const file = e.target.files?.[0];
+                      e.target.value = '';
+                      if (!file) return;
+                      const err = validateImageFile(file);
+                      if (err) {
+                        setQuickCoverError(err);
+                        return;
+                      }
+                      setCoverUploading('quick');
+                      setQuickCoverError(null);
+                      try {
+                        const item = await onUploadMedia(file, 'sampul_buku', quickCoverBook.title);
+                        setQuickCoverUrl(item.downloadUrl);
+                      } catch (err2) {
+                        setQuickCoverError(err2 instanceof Error ? err2.message : 'Gagal mengunggah.');
+                      } finally {
+                        setCoverUploading(null);
+                      }
+                    }}
+                  />
+                </label>
+                {quickCoverUrl && (
+                  <button type="button" onClick={() => setQuickCoverUrl('')} className="block text-[#B91C1C] font-semibold hover:underline">
+                    Kosongkan Sampul
+                  </button>
+                )}
+                {quickCoverBook.coverUrl && quickCoverUrl !== quickCoverBook.coverUrl && (
+                  <button type="button" onClick={() => setQuickCoverUrl(quickCoverBook.coverUrl)} className="block text-[#0369A1] font-medium hover:underline">
+                    Kembalikan Sampul Lama
+                  </button>
+                )}
+              </div>
+            </div>
+            {mediaAssets.filter((m) => m.category === 'sampul_buku').length > 0 && (
+              <div className="space-y-1">
+                <p className="text-[11px] font-semibold text-slate-600">Pilih dari Media Library:</p>
+                <div className="flex flex-wrap gap-1.5 max-h-20 overflow-y-auto">
+                  {mediaAssets.filter((m) => m.category === 'sampul_buku').slice(0, 12).map((m) => (
+                    <button
+                      key={m.id}
+                      type="button"
+                      onClick={() => setQuickCoverUrl(m.downloadUrl)}
+                      className={`w-10 h-14 rounded overflow-hidden border-2 ${quickCoverUrl === m.downloadUrl ? 'border-[#0284C7]' : 'border-[#DCE7EE]'}`}
+                    >
+                      <img src={m.downloadUrl} alt={m.name} className="w-full h-full object-cover" />
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+            {quickCoverError && <p className="text-xs text-[#B91C1C]">{quickCoverError}</p>}
+            <div className="flex justify-end gap-2">
+              <button type="button" onClick={() => setQuickCoverBook(null)} className="px-4 py-2 text-xs border border-[#CBE0EE] rounded-lg">
+                Batal
+              </button>
+              <button
+                type="button"
+                disabled={savingEdit}
+                onClick={async () => {
+                  setSavingEdit(true);
+                  try {
+                    await onUpdateBook(quickCoverBook, { coverUrl: quickCoverUrl });
+                    setQuickCoverBook(null);
+                  } finally {
+                    setSavingEdit(false);
+                  }
+                }}
+                className="px-4 py-2 text-xs font-semibold text-white bg-[#0369A1] rounded-lg"
+              >
+                Simpan Sampul
               </button>
             </div>
           </div>

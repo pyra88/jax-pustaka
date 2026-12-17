@@ -335,6 +335,9 @@ export type AdminTab =
   | 'reading-room'
   | 'dekorasi'
   | 'explorer-3d'
+  | 'beranda-visual'
+  | 'identitas-brand'
+  | 'media-library'
   | 'anggota'
   | 'notifikasi'
   | 'laporan'
@@ -1052,8 +1055,12 @@ export interface BuildingFacility {
   name: string;
   description: string;
   iconKey: string;
+  facilityType?: 'meja' | 'kursi' | 'opac' | 'layanan' | 'tangga' | 'lift' | 'komputer' | 'sofa' | 'lainnya';
   x: number;
   z: number;
+  rotationY?: number;
+  scale?: number;
+  color?: string;
   isActive: boolean;
 }
 
@@ -1063,8 +1070,10 @@ export interface LibraryBookshelf {
   floorId: string;
   roomId: string;
   code: string;
+  shelfNumber?: string;
   name: string;
   callNumberRange?: string;
+  capacity?: number;
   x: number;
   z: number;
   rotationY: number;
@@ -1081,6 +1090,8 @@ export interface BookshelfBookLink {
   shelfId: string;
   bookId: string;
   shelfSlot?: string;
+  positionIndex?: number;
+  addedBy?: string;
   updatedAt?: Timestamp;
 }
 
@@ -1103,6 +1114,102 @@ export interface Explorer3DUsageLog {
   targetId?: string;
   activityDate: string;
   createdAt?: Timestamp;
+}
+
+/* =====================================================================
+ * ADMIN REVISION TYPES: MEDIA, HOME APPEARANCE, & SITE BRANDING
+ * ===================================================================== */
+
+export type MediaAssetCategory =
+  | 'sampul_buku'
+  | 'foto_beranda'
+  | 'logo'
+  | 'header'
+  | 'aset_3d'
+  | 'lainnya';
+
+export interface MediaAssetItem {
+  id: string;
+  name: string;
+  category: MediaAssetCategory;
+  downloadUrl: string;
+  storagePath?: string;
+  fileName: string;
+  mimeType: string;
+  fileSizeBytes: number;
+  altText?: string;
+  uploadedBy: string;
+  uploadedByName?: string;
+  createdAt?: Timestamp;
+  updatedAt?: Timestamp;
+}
+
+export interface HomeBannerSlide {
+  id: string;
+  imageUrl: string;
+  title: string;
+  description: string;
+  caption?: string;
+  ctaLabel?: string;
+  ctaNav?: NavSection;
+  order: number;
+  isActive: boolean;
+}
+
+export interface HomeAppearancePayload {
+  heroImageUrl: string;
+  heroCaption: string;
+  heroEyebrow?: string;
+  showCarousel: boolean;
+  slides: HomeBannerSlide[];
+}
+
+export interface HomeAppearanceSettings {
+  id: string; // 'default'
+  status: 'draft' | 'published';
+  draft: HomeAppearancePayload;
+  published: HomeAppearancePayload;
+  updatedBy: string;
+  updatedAt?: Timestamp;
+  publishedAt?: Timestamp;
+}
+
+export type LogoPlacementKey = 'sidebar' | 'topbar' | 'login' | 'hero' | 'footer';
+export type BrandObjectFit = 'contain' | 'cover';
+export type BrandAlign = 'left' | 'center' | 'right';
+export type BrandSizePreset = 'sm' | 'md' | 'lg';
+export type BrandAspectRatio = 'auto' | 'square' | 'wide';
+
+export interface LogoPlacementConfig {
+  enabled: boolean;
+  showLogo: boolean;
+  showHeaderImage: boolean;
+  showBrandText: boolean;
+  align: BrandAlign;
+  size: BrandSizePreset;
+  aspectRatio: BrandAspectRatio;
+  objectFit: BrandObjectFit;
+}
+
+export interface SiteBrandingPayload {
+  logoUrl: string;
+  logoAlt: string;
+  brandName: string;
+  brandTagline: string;
+  headerImageUrl: string;
+  headerImageAlt: string;
+  headerOverlayText?: string;
+  placements: Record<LogoPlacementKey, LogoPlacementConfig>;
+}
+
+export interface SiteBrandingSettings {
+  id: string; // 'default'
+  status: 'draft' | 'published';
+  draft: SiteBrandingPayload;
+  published: SiteBrandingPayload;
+  updatedBy: string;
+  updatedAt?: Timestamp;
+  publishedAt?: Timestamp;
 }
 
 

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { BookOpen } from 'lucide-react';
 import { isSafeAssetUrl } from '../utils/formatters';
 
@@ -11,6 +11,9 @@ interface BookCoverImageProps {
 
 export function BookCoverImage({ src, title, author, className = '' }: BookCoverImageProps) {
   const [failed, setFailed] = useState(false);
+  useEffect(() => {
+    setFailed(false);
+  }, [src]);
   const validSrc = isSafeAssetUrl(src) ? src : '';
 
   if (!validSrc || failed) {

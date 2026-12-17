@@ -18,10 +18,13 @@ import {
   Gift,
   Heart,
   Home,
+  Image as ImageIcon,
+  Layers,
   LayoutDashboard,
   Library,
   LogIn,
   LogOut,
+  Palette,
   MessageSquare,
   Paintbrush,
   Quote,
@@ -38,7 +41,7 @@ import {
   X,
   Zap,
 } from 'lucide-react';
-import type { AdminTab, NavSection } from '../types';
+import type { AdminTab, NavSection, SiteBrandingPayload } from '../types';
 
 export interface SidebarMenuItem<T extends string = string> {
   id: T;
@@ -227,6 +230,9 @@ export function buildAdminMenuGroups(opts: {
         { id: 'reading-room', label: 'My Reading Room', icon: <Armchair className="w-4 h-4" /> },
         { id: 'dekorasi', label: 'Item Dekorasi', icon: <Paintbrush className="w-4 h-4" /> },
         { id: 'explorer-3d', label: '3D Explorer', icon: <Compass className="w-4 h-4" /> },
+        { id: 'beranda-visual', label: 'Foto & Banner Beranda', icon: <ImageIcon className="w-4 h-4" /> },
+        { id: 'identitas-brand', label: 'Logo & Header', icon: <Palette className="w-4 h-4" /> },
+        { id: 'media-library', label: 'Aset & Media', icon: <Layers className="w-4 h-4" /> },
       ],
     },
     {
@@ -255,34 +261,63 @@ export function buildAdminMenuGroups(opts: {
   ];
 }
 
-export function TatangLibLogo({ compact = false }: { compact?: boolean }) {
+export function TatangLibLogo({
+  compact = false,
+  branding,
+  placement = 'sidebar',
+}: {
+  compact?: boolean;
+  branding?: SiteBrandingPayload;
+  placement?: 'sidebar' | 'topbar' | 'login' | 'hero' | 'footer';
+}) {
+  const cfg = branding?.placements?.[placement];
+  const showLogo = cfg ? cfg.enabled && cfg.showLogo : true;
+  const showText = compact ? false : cfg ? cfg.enabled && cfg.showBrandText : true;
+  const customLogoUrl = branding?.logoUrl || '';
+  const sizeCls =
+    cfg?.size === 'lg' ? 'h-10' : cfg?.size === 'sm' ? 'h-7' : 'h-8';
+  const ratioCls =
+    cfg?.aspectRatio === 'wide' ? 'max-w-[140px] w-auto' : cfg?.aspectRatio === 'auto' ? 'w-auto max-w-[120px]' : cfg?.size === 'lg' ? 'w-10' : cfg?.size === 'sm' ? 'w-7' : 'w-8';
+  const fitCls = cfg?.objectFit === 'cover' ? 'object-cover' : 'object-contain';
+
   return (
     <span className="inline-flex items-center gap-2.5 min-w-0">
-      <svg
-        className="w-8 h-8 shrink-0"
-        viewBox="0 0 32 32"
-        fill="none"
-        xmlns="http://www.w3.org/2000/svg"
-        aria-hidden="true"
-      >
-        <rect width="32" height="32" rx="8" fill="#0369A1" />
-        <path
-          d="M8.5 10.5C8.5 9.67157 9.17157 9 10 9H15.2C15.6418 9 16 9.35817 16 9.8V22.2C16 22.6418 15.6418 23 15.2 23H10C9.17157 23 8.5 22.3284 8.5 21.5V10.5Z"
-          fill="#FAF6EE"
-        />
-        <path
-          d="M23.5 10.5C23.5 9.67157 22.8284 9 22 9H16.8C16.3582 9 16 9.35817 16 9.8V22.2C16 22.6418 16.3582 23 16.8 23H22C22.8284 23 23.5 22.3284 23.5 21.5V10.5Z"
-          fill="#E0F2FE"
-        />
-        <path d="M19.5 9H22V14.5L20.75 13.4L19.5 14.5V9Z" fill="#DC2626" />
-      </svg>
-      {!compact && (
+      {showLogo && (
+        customLogoUrl ? (
+          <img
+            src={customLogoUrl}
+            alt={branding?.logoAlt || 'Logo Tatang Lib'}
+            className={`${sizeCls} ${ratioCls} ${fitCls} rounded-md shrink-0`}
+            referrerPolicy="no-referrer"
+          />
+        ) : (
+          <svg
+            className={`${sizeCls} ${cfg?.size === 'lg' ? 'w-10' : cfg?.size === 'sm' ? 'w-7' : 'w-8'} shrink-0`}
+            viewBox="0 0 32 32"
+            fill="none"
+            xmlns="http://www.w3.org/2000/svg"
+            aria-hidden="true"
+          >
+            <rect width="32" height="32" rx="8" fill="#0369A1" />
+            <path
+              d="M8.5 10.5C8.5 9.67157 9.17157 9 10 9H15.2C15.6418 9 16 9.35817 16 9.8V22.2C16 22.6418 15.6418 23 15.2 23H10C9.17157 23 8.5 22.3284 8.5 21.5V10.5Z"
+              fill="#FAF6EE"
+            />
+            <path
+              d="M23.5 10.5C23.5 9.67157 22.8284 9 22 9H16.8C16.3582 9 16 9.35817 16 9.8V22.2C16 22.6418 16.3582 23 16.8 23H22C22.8284 23 23.5 22.3284 23.5 21.5V10.5Z"
+              fill="#E0F2FE"
+            />
+            <path d="M19.5 9H22V14.5L20.75 13.4L19.5 14.5V9Z" fill="#DC2626" />
+          </svg>
+        )
+      )}
+      {showText && (
         <span className="flex flex-col leading-tight min-w-0">
           <span className="font-serif text-lg font-semibold tracking-tight text-[#0F2740] truncate">
-            Tatang Lib
+            {branding?.brandName || 'Tatang Lib'}
           </span>
           <span className="text-[10px] font-mono uppercase tracking-wider text-[#0369A1] truncate">
-            Perpustakaan Digital
+            {branding?.brandTagline || 'Perpustakaan Digital'}
           </span>
         </span>
       )}
@@ -298,6 +333,7 @@ interface AppSidebarProps<T extends string> {
   activeLabelHint?: string;
   collapsed: boolean;
   mobileOpen: boolean;
+  branding?: SiteBrandingPayload;
   onToggleCollapse: () => void;
   onCloseMobile: () => void;
   onSelect: (id: T, label: string) => void;
@@ -312,6 +348,7 @@ export function AppSidebar<T extends string>({
   activeLabelHint,
   collapsed,
   mobileOpen,
+  branding,
   onToggleCollapse,
   onCloseMobile,
   onSelect,
@@ -319,26 +356,31 @@ export function AppSidebar<T extends string>({
 }: AppSidebarProps<T>) {
   const renderSidebarBody = (isMobileDrawer: boolean) => {
     const isCollapsed = isMobileDrawer ? false : collapsed;
+    const sidebarCfg = branding?.placements?.sidebar;
+    const alignCls =
+      sidebarCfg?.align === 'center' ? 'justify-center' : sidebarCfg?.align === 'right' ? 'justify-end' : 'justify-between';
 
     return (
       <div className="flex flex-col h-full bg-[#EFF7FC] border-r border-[#CBE0EE] text-[#0F2740]">
         {/* Brand Top Row */}
         <div
           className={`h-16 px-3.5 border-b border-[#CBE0EE] flex items-center shrink-0 ${
-            isCollapsed ? 'justify-center' : 'justify-between gap-2'
+            isCollapsed ? 'justify-center' : `${alignCls} gap-2`
           }`}
         >
-          <button
-            type="button"
-            onClick={() => {
-              onBrandClick();
-              if (isMobileDrawer) onCloseMobile();
-            }}
-            className="text-left focus:outline-none min-w-0 cursor-pointer"
-            title="Tatang Lib"
-          >
-            <TatangLibLogo compact={isCollapsed} />
-          </button>
+          {(!sidebarCfg || sidebarCfg.enabled) && (
+            <button
+              type="button"
+              onClick={() => {
+                onBrandClick();
+                if (isMobileDrawer) onCloseMobile();
+              }}
+              className="text-left focus:outline-none min-w-0 cursor-pointer"
+              title={branding?.brandName || 'Tatang Lib'}
+            >
+              <TatangLibLogo compact={isCollapsed} branding={branding} placement="sidebar" />
+            </button>
+          )}
 
           {isMobileDrawer ? (
             <button

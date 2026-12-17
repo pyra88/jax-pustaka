@@ -34,6 +34,7 @@ import { ROOM_CATEGORY_LABELS } from '../utils/phaseFour';
 import {
   buildBookshelfGroup,
   buildCozyTreeGroup,
+  buildFacilityGroup,
   buildReaderAvatar,
   buildRoomProp,
   createGrassGroundTexture,
@@ -614,20 +615,13 @@ export function LibraryExplorer3DView({
           fg.add(rGroup);
         });
 
-      // Facilities markers
+      // Facilities as real 3D furniture / objects (synced with Admin 3D Editor)
       facilities
         .filter((fac) => fac.floorId === fl.id && fac.isActive)
         .forEach((fac) => {
-          const marker = new THREE.Mesh(
-            new THREE.CylinderGeometry(0.32, 0.32, 0.2, 16),
-            new THREE.MeshStandardMaterial({
-              color: '#B91C1C',
-              roughness: 0.35,
-              metalness: 0.2,
-            })
-          );
-          marker.position.set(fac.x, 0.22, fac.z);
-          fg.add(marker);
+          const fgProp = buildFacilityGroup(fac, false);
+          fgProp.position.set(fac.x, 0.06, fac.z);
+          fg.add(fgProp);
         });
 
       // Bookshelves on this floor
@@ -637,7 +631,8 @@ export function LibraryExplorer3DView({
           const count = (booksByShelfId.get(sh.id) || []).length;
           const sg = buildBookshelfGroup(sh, count, selectedShelfId === sh.id);
           sg.position.set(sh.x, 0.06, sh.z);
-          sg.rotation.y = sh.rotationY || 0;
+          const ry = sh.rotationY || 0;
+          sg.rotation.y = Math.abs(ry) > 0 && Math.abs(ry) <= 6.29 && !Number.isInteger(ry) ? ry : (ry * Math.PI) / 180;
           fg.add(sg);
         });
 
@@ -882,6 +877,7 @@ export function LibraryExplorer3DView({
                 Lokasi: <strong>{findResult.floor?.name}</strong> →{' '}
                 <strong>{findResult.room?.name}</strong> → Rak{' '}
                 <strong className="font-mono text-[#0369A1]">{findResult.shelf.code}</strong>
+                {findResult.shelf.shelfNumber ? ` (No. ${findResult.shelf.shelfNumber})` : ''}
                 {findResult.book.callNumber ? ` • Panggil: ${findResult.book.callNumber}` : ''}
               </p>
             ) : (

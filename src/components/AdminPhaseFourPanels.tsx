@@ -45,6 +45,7 @@ import {
   ACHIEVEMENT_RULE_LABELS,
   ROOM_CATEGORY_LABELS,
 } from '../utils/phaseFour';
+import { Library3DEditorCanvas, type EditorObjectKind } from './Library3DEditorCanvas';
 import { LibraryExplorer3DView } from './LibraryExplorer3DView';
 
 /* =====================================================================
@@ -814,10 +815,12 @@ interface Admin3DExplorerTabProps {
   onDeleteShelf: (id: string) => Promise<void>;
   onLinkBook: (shelfId: string, bookId: string) => Promise<void>;
   onUnlinkBook: (linkId: string) => Promise<void>;
+  onMoveBook: (link: BookshelfBookLink, targetShelfId: string) => Promise<void>;
   onSaveFacility: (f: BuildingFacility) => Promise<void>;
   onDeleteFacility: (id: string) => Promise<void>;
   onSaveAsset: (a: Omit<BuildingAssetItem, 'uploadedBy' | 'createdAt'>) => Promise<void>;
   onDeleteAsset: (id: string) => Promise<void>;
+  onUpload3DAssetFile?: (file: File, name: string, assetType: BuildingAssetItem['assetType']) => Promise<void>;
   onSeedDemo: () => Promise<void>;
 }
 
@@ -840,14 +843,27 @@ export function Admin3DExplorerTab({
   onDeleteShelf,
   onLinkBook,
   onUnlinkBook,
+  onMoveBook,
   onSaveFacility,
   onDeleteFacility,
   onSaveAsset,
   onDeleteAsset,
+  onUpload3DAssetFile,
   onSeedDemo,
 }: Admin3DExplorerTabProps) {
-  const [subTab, setSubTab] = useState<'building' | 'floors' | 'rooms' | 'shelves' | 'facilities' | 'assets' | 'preview'>('building');
+  const [subTab, setSubTab] = useState<'editor' | 'shelves' | 'building' | 'floors' | 'rooms' | 'facilities' | 'assets' | 'preview'>('editor');
   const [notice, setNotice] = useState<string | null>(null);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [confirmPublishOpen, setConfirmPublishOpen] = useState(false);
+  const [editorFloorId, setEditorFloorId] = useState<string>(floors[0]?.id || '');
+
+  // Enhanced Shelf Content Manager Filters & Search
+  const [filterFloorId, setFilterFloorId] = useState<string>('all');
+  const [filterRoomId, setFilterRoomId] = useState<string>('all');
+  const [activeShelfId, setActiveShelfId] = useState<string>(shelves[0]?.id || '');
+  const [catalogSearch, setCatalogSearch] = useState('');
+  const [moveTargets, setMoveTargets] = useState<Record<string, string>>({});
+  const [uploadingAsset, setUploadingAsset] = useState(false);
 
   const [bForm, setBForm] = useState({
     name: building.name,
@@ -922,13 +938,112 @@ export function Admin3DExplorerTab({
 
   const bookById = useMemo(() => new Map(books.map((b) => [b.id, b])), [books]);
 
+  const handleQuickAdd = async (kind: EditorObjectKind) => {
+    const flId = editorFloorId || floors[0]?.id || '';
+    if (!flId) {
+      setErrorMsg('Tambahkan minimal satu lantai terlebih dahulu.');
+      return;
+    }
+    const rmOnFloor = rooms.find((r) => r.floorId === flId) || rooms[0];
+    if (kind === 'room') {
+      await onSaveRoom({
+        id: `rm_${Date.now().toString(36)}`,
+        buildingId: building.id,
+        floorId: flId,
+        name: `Ruangan Baru ${rooms.length + 1}`,
+        description: 'Ruangan perpustakaan baru.',
+        category: 'ruang_baca',
+        x: 0,
+        z: 0,
+        width: 6,
+        depth: 5,
+        color: '#E0F2FE',
+        facilities: [],
+        isVisible: true,
+      });
+      setNotice('Ruangan baru ditambahkan ke area kerja 3D.');
+    } else if (kind === 'shelf') {
+      if (!rmOnFloor) {
+        setErrorMsg('Tambahkan ruangan pada lantai ini sebelum menambahkan rak.');
+        return;
+      }
+      const nextNum = shelves.length + 1;
+      await onSaveShelf({
+        id: `shf_${Date.now().toString(36)}`,
+        buildingId: building.id,
+        floorId: flId,
+        roomId: rmOnFloor.id,
+        code: `R${nextNum}`,
+        shelfNumber: String(nextNum).padStart(2, '0'),
+        name: `Rak Koleksi ${nextNum}`,
+        capacity: 24,
+        x: 0,
+        z: 0,
+        rotationY: 0,
+        width: 3.2,
+        depth: 0.9,
+        height: 2.5,
+        color: '#A17449',
+        isVisible: true,
+      });
+      setNotice('Rak baru ditambahkan ke area kerja 3D.');
+    } else {
+      await onSaveFacility({
+        id: `fac_${Date.now().toString(36)}`,
+        buildingId: building.id,
+        floorId: flId,
+        roomId: rmOnFloor?.id,
+        name: `Meja Baca ${facilities.length + 1}`,
+        description: 'Fasilitas ruang baca.',
+        iconKey: 'desk',
+        facilityType: 'meja',
+        x: 2,
+        z: 2,
+        rotationY: 0,
+        scale: 1,
+        color: '#0369A1',
+        isActive: true,
+      });
+      setNotice('Fasilitas baru ditambahkan ke area kerja 3D.');
+    }
+  };
+
+  const floorById = useMemo(() => new Map(floors.map((f) => [f.id, f])), [floors]);
+  const roomById = useMemo(() => new Map(rooms.map((r) => [r.id, r])), [rooms]);
+  const filteredShelvesForMgr = useMemo(
+    () =>
+      shelves.filter((s) => {
+        if (filterFloorId !== 'all' && s.floorId !== filterFloorId) return false;
+        if (filterRoomId !== 'all' && s.roomId !== filterRoomId) return false;
+        return true;
+      }),
+    [shelves, filterFloorId, filterRoomId]
+  );
+  const selectedMgrShelf = useMemo(
+    () =>
+      filteredShelvesForMgr.find((s) => s.id === activeShelfId) ||
+      filteredShelvesForMgr[0] ||
+      shelves[0] ||
+      null,
+    [filteredShelvesForMgr, activeShelfId, shelves]
+  );
+  const filteredCatalogBooks = useMemo(() => {
+    const q = catalogSearch.trim().toLowerCase();
+    if (!q) return books;
+    return books.filter((b) =>
+      [b.title, b.author, b.isbn, b.classification, b.callNumber, b.category]
+        .filter(Boolean)
+        .some((v) => String(v).toLowerCase().includes(q))
+    );
+  }, [books, catalogSearch]);
+
   return (
     <div className="space-y-5">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
           <h2 className="font-serif text-xl font-semibold text-[#0F2740] inline-flex items-center gap-2">
             <Compass className="w-5 h-5 text-[#0284C7]" />
-            3D Digital Twin Management
+            3D Digital Twin &amp; Editor Layout
           </h2>
           <p className="text-xs text-slate-500">
             Status: <strong>{building.status === 'published' ? 'Dipublikasikan' : 'Draf'}</strong> •{' '}
@@ -945,10 +1060,7 @@ export function Admin3DExplorerTab({
           </button>
           <button
             type="button"
-            onClick={async () => {
-              await onPublishBuilding();
-              setNotice('Perubahan struktur gedung 3D berhasil dipublikasikan!');
-            }}
+            onClick={() => setConfirmPublishOpen(true)}
             className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-[#0284C7] text-white text-xs font-semibold hover:bg-[#0369A1] cursor-pointer"
           >
             <CheckCircle2 className="w-3.5 h-3.5" />
@@ -962,24 +1074,33 @@ export function Admin3DExplorerTab({
           {notice}
         </div>
       )}
+      {errorMsg && (
+        <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-2.5 text-xs text-[#B91C1C]">
+          {errorMsg}
+        </div>
+      )}
 
       {/* Sub Tabs */}
       <div className="flex flex-wrap gap-1.5 border-b border-[#DCE7EE] pb-3">
         {[
+          { id: 'editor' as const, label: 'Editor Layout 3D', icon: Compass },
+          { id: 'shelves' as const, label: `Isi Rak & Buku (${shelves.length})`, icon: Link2 },
           { id: 'building' as const, label: 'Gedung', icon: Building2 },
           { id: 'floors' as const, label: `Lantai (${floors.length})`, icon: Layers },
           { id: 'rooms' as const, label: `Ruangan (${rooms.length})`, icon: Building2 },
-          { id: 'shelves' as const, label: `Rak & Buku (${shelves.length})`, icon: Link2 },
           { id: 'facilities' as const, label: `Fasilitas (${facilities.length})`, icon: Gift },
           { id: 'assets' as const, label: `Aset 3D (${assets.length})`, icon: Sparkles },
-          { id: 'preview' as const, label: 'Preview 3D', icon: Eye },
+          { id: 'preview' as const, label: 'Preview Pemustaka', icon: Eye },
         ].map((t) => {
           const Icon = t.icon;
           return (
             <button
               key={t.id}
               type="button"
-              onClick={() => setSubTab(t.id)}
+              onClick={() => {
+                setSubTab(t.id);
+                setErrorMsg(null);
+              }}
               className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold cursor-pointer ${
                 subTab === t.id
                   ? 'bg-[#0284C7] text-white'
@@ -992,6 +1113,26 @@ export function Admin3DExplorerTab({
           );
         })}
       </div>
+
+      {subTab === 'editor' && (
+        <Library3DEditorCanvas
+          building={building}
+          floors={floors}
+          rooms={rooms}
+          shelves={shelves}
+          facilities={facilities}
+          shelfLinks={shelfLinks}
+          activeFloorId={editorFloorId || floors[0]?.id || ''}
+          onChangeFloor={setEditorFloorId}
+          onSaveRoom={onSaveRoom}
+          onDeleteRoom={onDeleteRoom}
+          onSaveShelf={onSaveShelf}
+          onDeleteShelf={onDeleteShelf}
+          onSaveFacility={onSaveFacility}
+          onDeleteFacility={onDeleteFacility}
+          onQuickAdd={handleQuickAdd}
+        />
+      )}
 
       {subTab === 'building' && (
         <div className="bg-white border border-[#DCE7EE] rounded-2xl p-5 space-y-4 text-xs">
@@ -1260,7 +1401,136 @@ export function Admin3DExplorerTab({
             </div>
           )}
 
-          {/* Add Shelf */}
+          {/* Filter by Floor -> Room -> Shelf + Search Catalog */}
+          <div className="bg-[#EFF7FC] border border-[#CBE0EE] rounded-2xl p-4 space-y-3 text-xs">
+            <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
+              <label className="space-y-1">
+                <span className="font-semibold text-[#0369A1]">Filter Lantai</span>
+                <select
+                  value={filterFloorId}
+                  onChange={(e) => {
+                    setFilterFloorId(e.target.value);
+                    setFilterRoomId('all');
+                  }}
+                  className="w-full px-3 py-1.5 border border-[#CBE0EE] rounded-lg bg-white"
+                >
+                  <option value="all">Semua Lantai</option>
+                  {floors.map((f) => (
+                    <option key={f.id} value={f.id}>{f.name}</option>
+                  ))}
+                </select>
+              </label>
+              <label className="space-y-1">
+                <span className="font-semibold text-[#0369A1]">Filter Ruangan / Area</span>
+                <select
+                  value={filterRoomId}
+                  onChange={(e) => setFilterRoomId(e.target.value)}
+                  className="w-full px-3 py-1.5 border border-[#CBE0EE] rounded-lg bg-white"
+                >
+                  <option value="all">Semua Ruangan</option>
+                  {rooms
+                    .filter((r) => filterFloorId === 'all' || r.floorId === filterFloorId)
+                    .map((r) => (
+                      <option key={r.id} value={r.id}>{r.name}</option>
+                    ))}
+                </select>
+              </label>
+              <label className="space-y-1">
+                <span className="font-semibold text-[#0369A1]">Pilih Rak Target</span>
+                <select
+                  value={selectedMgrShelf?.id || ''}
+                  onChange={(e) => setActiveShelfId(e.target.value)}
+                  className="w-full px-3 py-1.5 border border-[#CBE0EE] rounded-lg bg-white"
+                >
+                  {filteredShelvesForMgr.map((s) => (
+                    <option key={s.id} value={s.id}>
+                      {s.code}{s.shelfNumber ? `-${s.shelfNumber}` : ''} — {s.name}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label className="space-y-1">
+                <span className="font-semibold text-[#0369A1]">Cari Buku Katalog</span>
+                <input
+                  value={catalogSearch}
+                  onChange={(e) => setCatalogSearch(e.target.value)}
+                  placeholder="Judul, penulis, ISBN, klasifikasi..."
+                  className="w-full px-3 py-1.5 border border-[#CBE0EE] rounded-lg bg-white"
+                />
+              </label>
+            </div>
+
+            {selectedMgrShelf && (() => {
+              const currentLinks = shelfLinks.filter((l) => l.shelfId === selectedMgrShelf.id);
+              const capacity = selectedMgrShelf.capacity || 24;
+              const isFull = currentLinks.length >= capacity;
+              const fl = floorById.get(selectedMgrShelf.floorId);
+              const rm = roomById.get(selectedMgrShelf.roomId);
+              return (
+                <div className="bg-white border border-[#CBE0EE] rounded-xl p-3 space-y-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                      <p className="font-semibold text-[#0F2740]">
+                        Rak <span className="font-mono text-[#0369A1]">{selectedMgrShelf.code}</span>
+                        {selectedMgrShelf.shelfNumber ? ` (No. ${selectedMgrShelf.shelfNumber})` : ''} — {selectedMgrShelf.name}
+                      </p>
+                      <p className="text-[11px] text-slate-500">
+                        Lokasi: {fl?.name || '-'} → {rm?.name || '-'}
+                      </p>
+                    </div>
+                    <span className={`px-2.5 py-1 rounded-full font-mono font-semibold text-[11px] ${isFull ? 'bg-red-50 text-[#B91C1C]' : 'bg-[#EFF7FC] text-[#0369A1]'}`}>
+                      Terisi {currentLinks.length} / {capacity} buku
+                    </span>
+                  </div>
+
+                  {/* Quick Add Filtered Catalog Book */}
+                  <div className="max-h-40 overflow-y-auto border border-[#DCE7EE] rounded-lg divide-y divide-[#EFF7FC]">
+                    {filteredCatalogBooks.slice(0, 20).map((b) => {
+                      const alreadyHere = currentLinks.some((l) => l.bookId === b.id);
+                      const otherLink = shelfLinks.find((l) => l.bookId === b.id && l.shelfId !== selectedMgrShelf.id);
+                      const otherShelf = otherLink ? shelves.find((s) => s.id === otherLink.shelfId) : null;
+                      return (
+                        <div key={b.id} className="px-3 py-2 flex items-center justify-between gap-2">
+                          <div className="min-w-0">
+                            <p className="font-medium text-[#0F2740] truncate">{b.title}</p>
+                            <p className="text-[10px] text-slate-500 truncate">
+                              {b.author} {b.isbn ? `• ISBN ${b.isbn}` : ''} {b.classification ? `• DDC ${b.classification}` : ''}
+                              {otherShelf ? ` • Di Rak ${otherShelf.code}` : ''}
+                            </p>
+                          </div>
+                          {alreadyHere ? (
+                            <span className="text-[10px] font-semibold text-emerald-700 shrink-0">Sudah di rak</span>
+                          ) : (
+                            <button
+                              type="button"
+                              disabled={isFull}
+                              onClick={() => {
+                                if (otherLink) {
+                                  void onMoveBook(otherLink, selectedMgrShelf.id);
+                                  setNotice(`Buku "${b.title}" dipindahkan ke Rak ${selectedMgrShelf.code}.`);
+                                } else {
+                                  void onLinkBook(selectedMgrShelf.id, b.id);
+                                  setNotice(`Buku "${b.title}" ditempatkan pada Rak ${selectedMgrShelf.code}.`);
+                                }
+                              }}
+                              className="px-2.5 py-1 rounded bg-[#0284C7] text-white text-[11px] font-semibold disabled:opacity-40 shrink-0 cursor-pointer"
+                            >
+                              {otherLink ? 'Pindahkan ke Sini' : '+ Tempatkan'}
+                            </button>
+                          )}
+                        </div>
+                      );
+                    })}
+                    {filteredCatalogBooks.length === 0 && (
+                      <p className="p-3 text-slate-500 text-center">Tidak ada buku katalog yang cocok dengan pencarian.</p>
+                    )}
+                  </div>
+                </div>
+              );
+            })()}
+          </div>
+
+          {/* Add New Shelf */}
           <div className="bg-white border border-[#DCE7EE] rounded-2xl p-4 grid grid-cols-1 sm:grid-cols-4 gap-3 text-xs">
             <input
               placeholder="Kode Rak (mis. A1)"
@@ -1283,9 +1553,7 @@ export function Admin3DExplorerTab({
               className="px-3 py-1.5 border border-[#DCE7EE] rounded-lg bg-white"
             >
               {rooms.map((r) => (
-                <option key={r.id} value={r.id}>
-                  {r.name}
-                </option>
+                <option key={r.id} value={r.id}>{r.name}</option>
               ))}
             </select>
             <input
@@ -1318,8 +1586,10 @@ export function Admin3DExplorerTab({
                   floorId: shelfForm.floorId || floors[0]?.id || '',
                   roomId: shelfForm.roomId,
                   code: shelfForm.code.trim().toUpperCase(),
+                  shelfNumber: String(shelves.length + 1).padStart(2, '0'),
                   name: shelfForm.name.trim() || `Rak ${shelfForm.code}`,
                   callNumberRange: shelfForm.callNumberRange.trim() || undefined,
+                  capacity: 24,
                   x: shelfForm.x,
                   z: shelfForm.z,
                   rotationY: 0,
@@ -1333,77 +1603,85 @@ export function Admin3DExplorerTab({
               }}
               className="sm:col-span-2 px-3 py-1.5 rounded-lg bg-[#0284C7] text-white font-semibold"
             >
-              + Tambah Rak
+              + Tambah Rak Baru
             </button>
           </div>
 
-          {/* Link Catalog Book to Shelf */}
-          <div className="bg-[#EFF7FC] border border-[#CBE0EE] rounded-2xl p-4 flex flex-wrap items-center gap-3 text-xs">
-            <span className="font-semibold text-[#0369A1]">Hubungkan Buku Katalog ke Rak:</span>
-            <select
-              value={linkDraft.shelfId}
-              onChange={(e) => setLinkDraft({ ...linkDraft, shelfId: e.target.value })}
-              className="px-3 py-1.5 border border-[#CBE0EE] rounded-lg bg-white"
-            >
-              {shelves.map((s) => (
-                <option key={s.id} value={s.id}>
-                  {s.code} — {s.name}
-                </option>
-              ))}
-            </select>
-            <select
-              value={linkDraft.bookId}
-              onChange={(e) => setLinkDraft({ ...linkDraft, bookId: e.target.value })}
-              className="px-3 py-1.5 border border-[#CBE0EE] rounded-lg bg-white max-w-xs"
-            >
-              {books.map((b) => (
-                <option key={b.id} value={b.id}>
-                  {b.title}
-                </option>
-              ))}
-            </select>
-            <button
-              type="button"
-              onClick={() => {
-                if (linkDraft.shelfId && linkDraft.bookId) {
-                  void onLinkBook(linkDraft.shelfId, linkDraft.bookId);
-                }
-              }}
-              className="px-3.5 py-1.5 rounded-lg bg-[#0284C7] text-white font-semibold cursor-pointer"
-            >
-              Hubungkan
-            </button>
-          </div>
-
-          {/* Shelf List */}
-          <div className="space-y-2">
-            {shelves.map((s) => {
+          {/* Shelf List with Move & Remove */}
+          <div className="space-y-2.5">
+            {filteredShelvesForMgr.map((s) => {
               const links = shelfLinks.filter((l) => l.shelfId === s.id);
+              const fl = floorById.get(s.floorId);
+              const rm = roomById.get(s.roomId);
+              const cap = s.capacity || 24;
               return (
-                <div key={s.id} className="bg-white border border-[#DCE7EE] rounded-xl p-3.5 text-xs space-y-2">
-                  <div className="flex items-center justify-between">
+                <div key={s.id} className="bg-white border border-[#DCE7EE] rounded-xl p-3.5 text-xs space-y-2.5">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
                     <div>
-                      <span className="font-mono font-bold text-[#0369A1]">{s.code}</span>{' '}
+                      <span className="font-mono font-bold text-[#0369A1]">{s.code}</span>
+                      {s.shelfNumber ? <span className="font-mono text-slate-500"> #{s.shelfNumber}</span> : null}{' '}
                       <strong className="text-[#0F2740]">{s.name}</strong>
-                      <span className="text-slate-500 ml-2">({links.length} buku)</span>
+                      <span className="text-slate-500 ml-2">
+                        ({fl?.name || '-'} → {rm?.name || '-'} • {links.length}/{cap} buku)
+                      </span>
                     </div>
                     <button type="button" onClick={() => void onDeleteShelf(s.id)} className="text-[#B91C1C]">
                       <Trash2 className="w-3.5 h-3.5" />
                     </button>
                   </div>
                   {links.length > 0 && (
-                    <div className="flex flex-wrap gap-1.5">
-                      {links.map((lk) => (
-                        <span
-                          key={lk.id}
-                          className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded bg-[#FAF6EE] border border-[#E6DEC8]"
-                        >
-                          {bookById.get(lk.bookId)?.title || lk.bookId}
-                          <button type="button" onClick={() => void onUnlinkBook(lk.id)} className="text-[#B91C1C]">
-                            ×
-                          </button>
-                        </span>
-                      ))}
+                    <div className="space-y-1.5">
+                      {links.map((lk) => {
+                        const targetId = moveTargets[lk.id] || '';
+                        return (
+                          <div
+                            key={lk.id}
+                            className="flex flex-wrap items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg bg-[#FAF6EE] border border-[#E6DEC8]"
+                          >
+                            <span className="font-medium text-[#0F2740] truncate">
+                              {bookById.get(lk.bookId)?.title || lk.bookId}
+                            </span>
+                            <div className="flex items-center gap-1.5">
+                              <select
+                                value={targetId}
+                                onChange={(e) => setMoveTargets((prev) => ({ ...prev, [lk.id]: e.target.value }))}
+                                className="px-2 py-1 border border-[#CBE0EE] rounded bg-white text-[11px]"
+                              >
+                                <option value="">Pindahkan ke...</option>
+                                {shelves
+                                  .filter((other) => other.id !== s.id)
+                                  .map((other) => (
+                                    <option key={other.id} value={other.id}>
+                                      {other.code} — {other.name}
+                                    </option>
+                                  ))}
+                              </select>
+                              <button
+                                type="button"
+                                disabled={!targetId}
+                                onClick={() => {
+                                  void onMoveBook(lk, targetId);
+                                  setMoveTargets((prev) => ({ ...prev, [lk.id]: '' }));
+                                  setNotice('Penempatan buku berhasil dipindahkan.');
+                                }}
+                                className="px-2 py-1 rounded bg-[#0284C7] text-white text-[10px] font-semibold disabled:opacity-40 cursor-pointer"
+                              >
+                                Pindah
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  void onUnlinkBook(lk.id);
+                                  setNotice('Buku dilepas dari rak (tetap tersimpan di katalog).');
+                                }}
+                                className="px-2 py-1 rounded bg-red-50 text-[#B91C1C] border border-red-200 text-[10px] font-semibold cursor-pointer"
+                              >
+                                Lepas
+                              </button>
+                            </div>
+                          </div>
+                        );
+                      })}
                     </div>
                   )}
                 </div>
@@ -1548,6 +1826,41 @@ export function Admin3DExplorerTab({
           previewMode
         />
       )}
+
+      {/* Confirmation Modal before Publishing 3D Layout */}
+      {confirmPublishOpen && (
+        <div className="fixed inset-0 z-50 bg-[#0F2740]/50 backdrop-blur-[2px] flex items-center justify-center p-4" role="dialog" aria-modal="true">
+          <div className="bg-white border border-[#CBE0EE] rounded-xl max-w-md w-full p-6 space-y-4 shadow-xl text-sm">
+            <h3 className="text-base font-semibold text-[#0F2740]">Publikasikan Layout 3D?</h3>
+            <p className="text-xs text-slate-600 leading-relaxed">
+              Perubahan ruangan, posisi rak, fasilitas, dan penempatan buku saat ini akan langsung ditampilkan pada halaman Tatang Lib 3D Explorer untuk seluruh pemustaka. Data katalog buku tetap aman dan tidak berubah.
+            </p>
+            <div className="flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setConfirmPublishOpen(false)}
+                className="px-4 py-2 text-xs font-medium text-[#0F2740] border border-[#CBE0EE] rounded-lg hover:bg-[#EFF7FC]"
+              >
+                Batal
+              </button>
+              <button
+                type="button"
+                onClick={async () => {
+                  setConfirmPublishOpen(false);
+                  await onPublishBuilding();
+                  setNotice('Perubahan struktur gedung 3D berhasil dipublikasikan!');
+                }}
+                className="px-4 py-2 text-xs font-semibold text-white bg-[#0284C7] rounded-lg hover:bg-[#0369A1]"
+              >
+                Ya, Publikasikan
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Unused quick ref helper kept silent */}
+      {linkDraft && uploadingAsset && null}
     </div>
   );
 }

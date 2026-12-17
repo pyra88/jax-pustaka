@@ -36,6 +36,8 @@ import {
   Bell,
   BookOpen,
   CheckCircle2,
+  ChevronLeft,
+  ChevronRight,
   Clock,
   Heart,
   LogIn,
@@ -147,12 +149,16 @@ import type {
   DailyRewardDefinition,
   DailyRewardSettings,
   FavoriteItem,
+  HomeAppearancePayload,
+  HomeAppearanceSettings,
   LevelConfig,
   LibraryBookshelf,
   LibraryBuilding,
   LibraryNotification,
   LiteracyQuiz,
   Loan,
+  MediaAssetCategory,
+  MediaAssetItem,
   MemberAchievement,
   MemberInventoryItem,
   MemberReadingRoom,
@@ -187,6 +193,8 @@ import type {
   ShelfConfig,
   ShelfTheme,
   ShelfViewMode,
+  SiteBrandingPayload,
+  SiteBrandingSettings,
   UserBadge,
   UserProfile,
   UserRole,
@@ -237,6 +245,12 @@ import {
   hasClaimedOnDate,
   type AchievementProgressCtx,
 } from './utils/phaseFour';
+import {
+  DEFAULT_HOME_APPEARANCE,
+  DEFAULT_SITE_BRANDING,
+  deleteStoragePathIfExists,
+  uploadImageToStorage,
+} from './utils/mediaStorage';
 import { RESERVATION_STATUS_META, todayIsoDate } from './utils/readingStats';
 
 function stripUndefined<T extends Record<string, unknown>>(obj: T): Record<string, unknown> {
@@ -364,6 +378,12 @@ export default function App() {
   const [rawBookshelves, setRawBookshelves] = useState<LibraryBookshelf[]>([]);
   const [rawBookshelfLinks, setRawBookshelfLinks] = useState<BookshelfBookLink[]>([]);
   const [buildingAssets, setBuildingAssets] = useState<BuildingAssetItem[]>([]);
+
+  // Admin Revision State (Media Library, Home Appearance, Site Branding)
+  const [mediaAssets, setMediaAssets] = useState<MediaAssetItem[]>([]);
+  const [rawHomeAppearance, setRawHomeAppearance] = useState<HomeAppearanceSettings | null>(null);
+  const [rawSiteBranding, setRawSiteBranding] = useState<SiteBrandingSettings | null>(null);
+  const [homeCarouselIdx, setHomeCarouselIdx] = useState(0);
 
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
@@ -672,6 +692,7 @@ export default function App() {
     let unsubMembers: (() => void) | undefined;
     let unsubSearchAnalytics: (() => void) | undefined;
     let unsubAdminReviews: (() => void) | undefined;
+    let unsubMediaAssets: (() => void) | undefined;
 
     if (isAdmin) {
       const usersPath = 'users';
@@ -699,10 +720,20 @@ export default function App() {
         },
         () => {}
       );
+      unsubMediaAssets = onSnapshot(
+        query(collection(db, 'mediaAssets'), limit(250)),
+        (snapshot) => {
+          const items = snapshot.docs.map((d) => d.data() as MediaAssetItem);
+          items.sort((a, b) => toMillis(b.updatedAt || b.createdAt) - toMillis(a.updatedAt || a.createdAt));
+          setMediaAssets(items);
+        },
+        () => {}
+      );
     } else {
       setMembers([]);
       setSearchAnalytics([]);
       setAdminReviews([]);
+      setMediaAssets([]);
     }
 
     // Phase 1 Subscriptions
@@ -876,6 +907,7 @@ export default function App() {
       if (unsubMembers) unsubMembers();
       if (unsubSearchAnalytics) unsubSearchAnalytics();
       if (unsubAdminReviews) unsubAdminReviews();
+      if (unsubMediaAssets) unsubMediaAssets();
       if (unsubRecEvents) unsubRecEvents();
     };
   }, [authReady, firebaseUser, isAdmin]);
@@ -1203,6 +1235,20 @@ export default function App() {
       (s) => setBuildingAssets(s.docs.map((d) => d.data() as BuildingAssetItem)),
       () => {}
     );
+    const unsubHomeAppearance = onSnapshot(
+      doc(db, 'homeAppearance', 'default'),
+      (s) => {
+        if (s.exists()) setRawHomeAppearance(s.data() as HomeAppearanceSettings);
+      },
+      () => {}
+    );
+    const unsubSiteBranding = onSnapshot(
+      doc(db, 'siteBranding', 'default'),
+      (s) => {
+        if (s.exists()) setRawSiteBranding(s.data() as SiteBrandingSettings);
+      },
+      () => {}
+    );
 
     return () => {
       unsubPubReviews();
@@ -1230,6 +1276,8 @@ export default function App() {
       unsubShelves();
       unsubShelfLinks();
       unsubBuildingAssets();
+      unsubHomeAppearance();
+      unsubSiteBranding();
     };
   }, []);
 
@@ -1846,6 +1894,12 @@ export default function App() {
           updatedAt: serverTimestamp(),
         });
       }
+      await logAdminActivity(
+        'update_book',
+        'books',
+        book.id,
+        `Memperbarui data/sampul buku "${updates.title || book.title}"`
+      );
       setBannerMessage({
         type: 'success',
         text: `Data koleksi "${updates.title || book.title}" berhasil diperbarui.`,
@@ -3003,6 +3057,98 @@ export default function App() {
     [hasRealBuilding, rawBookshelfLinks, activeBuilding3D.id]
   );
 
+  const isMember3DPublishedFallback =
+    !isAdmin && hasRealBuilding && activeBuilding3D.status !== 'published';
+  const memberBuilding3D = useMemo<LibraryBuilding>(
+    () => (isMember3DPublishedFallback ? (DEMO_BUILDING as LibraryBuilding) : activeBuilding3D),
+    [isMember3DPublishedFallback, activeBuilding3D]
+  );
+  const memberBuildingFloors = useMemo<BuildingFloor[]>(
+    () => (isMember3DPublishedFallback ? DEMO_FLOORS : effectiveBuildingFloors),
+    [isMember3DPublishedFallback, effectiveBuildingFloors]
+  );
+  const memberBuildingRooms = useMemo<BuildingRoom[]>(
+    () => (isMember3DPublishedFallback ? DEMO_ROOMS : effectiveBuildingRooms),
+    [isMember3DPublishedFallback, effectiveBuildingRooms]
+  );
+  const memberBuildingFacilities = useMemo<BuildingFacility[]>(
+    () => (isMember3DPublishedFallback ? DEMO_FACILITIES : effectiveBuildingFacilities),
+    [isMember3DPublishedFallback, effectiveBuildingFacilities]
+  );
+  const memberBuildingShelves = useMemo<LibraryBookshelf[]>(
+    () => (isMember3DPublishedFallback ? DEMO_SHELVES : effectiveBuildingShelves),
+    [isMember3DPublishedFallback, effectiveBuildingShelves]
+  );
+  const memberBuildingShelfLinks = useMemo<BookshelfBookLink[]>(
+    () =>
+      isMember3DPublishedFallback
+        ? (DEMO_SHELF_LINKS as BookshelfBookLink[])
+        : effectiveBuildingShelfLinks,
+    [isMember3DPublishedFallback, effectiveBuildingShelfLinks]
+  );
+
+  const homeAppearance = useMemo<HomeAppearanceSettings>(
+    () => ({
+      ...DEFAULT_HOME_APPEARANCE,
+      ...(rawHomeAppearance || {}),
+      draft: {
+        ...DEFAULT_HOME_APPEARANCE.draft,
+        ...(rawHomeAppearance?.draft || {}),
+      },
+      published: {
+        ...DEFAULT_HOME_APPEARANCE.published,
+        ...(rawHomeAppearance?.published || {}),
+      },
+      updatedAt: rawHomeAppearance?.updatedAt,
+      publishedAt: rawHomeAppearance?.publishedAt,
+    }),
+    [rawHomeAppearance]
+  );
+  const siteBranding = useMemo<SiteBrandingSettings>(
+    () => ({
+      ...DEFAULT_SITE_BRANDING,
+      ...(rawSiteBranding || {}),
+      draft: {
+        ...DEFAULT_SITE_BRANDING.draft,
+        ...(rawSiteBranding?.draft || {}),
+        placements: {
+          ...DEFAULT_SITE_BRANDING.draft.placements,
+          ...(rawSiteBranding?.draft?.placements || {}),
+        },
+      },
+      published: {
+        ...DEFAULT_SITE_BRANDING.published,
+        ...(rawSiteBranding?.published || {}),
+        placements: {
+          ...DEFAULT_SITE_BRANDING.published.placements,
+          ...(rawSiteBranding?.published?.placements || {}),
+        },
+      },
+      updatedAt: rawSiteBranding?.updatedAt,
+      publishedAt: rawSiteBranding?.publishedAt,
+    }),
+    [rawSiteBranding]
+  );
+  const publishedHome = homeAppearance.published;
+  const publishedBranding = siteBranding.published;
+  const activeHomeSlides = useMemo(
+    () =>
+      publishedHome.showCarousel
+        ? publishedHome.slides
+            .filter((s) => s.isActive && s.imageUrl)
+            .sort((a, b) => a.order - b.order)
+        : [],
+    [publishedHome]
+  );
+
+  useEffect(() => {
+    if (activeHomeSlides.length <= 1) return;
+    const t = window.setInterval(() => {
+      setHomeCarouselIdx((prev) => (prev + 1) % activeHomeSlides.length);
+    }, 6500);
+    return () => window.clearInterval(t);
+  }, [activeHomeSlides.length]);
+
   const myRewardClaims = useMemo(
     () => (firebaseUser ? rewardClaims.filter((c) => c.userId === firebaseUser.uid) : []),
     [rewardClaims, firebaseUser]
@@ -3488,6 +3634,236 @@ export default function App() {
     await batch.commit();
     await logAdminActivity('seed_demo_building', 'buildings', DEMO_BUILDING.id, 'Memuat denah peraga Mode DEMO 2 lantai ke Firestore');
     setBannerMessage({ type: 'success', text: 'Denah peraga Mode DEMO berhasil dimuat ke Firestore.' });
+  };
+
+  const handleMoveShelfBook = async (link: BookshelfBookLink, targetShelfId: string) => {
+    if (!firebaseUser) return;
+    const newId = `${targetShelfId}_${link.bookId}`.replace(/[^a-zA-Z0-9_-]/g, '_').slice(0, 128);
+    const batch = writeBatch(db);
+    if (link.id !== newId) {
+      batch.delete(doc(db, 'bookshelfBooks', link.id));
+    }
+    batch.set(doc(db, 'bookshelfBooks', newId), {
+      id: newId,
+      buildingId: link.buildingId || activeBuilding3D.id,
+      shelfId: targetShelfId,
+      bookId: link.bookId,
+      addedBy: firebaseUser.uid,
+      updatedAt: serverTimestamp(),
+    });
+    await batch.commit();
+    await logAdminActivity(
+      'move_shelf_book',
+      'bookshelfBooks',
+      newId,
+      `Memindahkan buku ${link.bookId} dari rak ${link.shelfId} ke rak ${targetShelfId}`
+    );
+  };
+
+  const handleUploadMedia = async (
+    file: File,
+    category: MediaAssetCategory,
+    name?: string
+  ): Promise<MediaAssetItem> => {
+    if (!firebaseUser) {
+      throw new Error('Autentikasi admin diperlukan.');
+    }
+    const uploaded = await uploadImageToStorage(file, category);
+    const id = `media_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`.slice(0, 128);
+    const cleanName = (name?.trim() || file.name).slice(0, 160);
+    const docPayload = {
+      id,
+      name: cleanName,
+      category,
+      downloadUrl: uploaded.downloadUrl,
+      storagePath: uploaded.storagePath,
+      fileName: uploaded.fileName.slice(0, 200),
+      mimeType: uploaded.mimeType.slice(0, 80),
+      fileSizeBytes: uploaded.fileSizeBytes,
+      uploadedBy: firebaseUser.uid,
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    };
+    await setDoc(doc(db, 'mediaAssets', id), docPayload);
+    await logAdminActivity('upload_media', 'mediaAssets', id, `Mengunggah media "${cleanName}" (${category})`);
+    return {
+      ...docPayload,
+      createdAt: undefined,
+      updatedAt: undefined,
+    };
+  };
+
+  const handleReplaceMediaFile = async (asset: MediaAssetItem, file: File) => {
+    if (!firebaseUser) return;
+    const uploaded = await uploadImageToStorage(file, asset.category);
+    await updateDoc(doc(db, 'mediaAssets', asset.id), {
+      downloadUrl: uploaded.downloadUrl,
+      storagePath: uploaded.storagePath,
+      fileName: uploaded.fileName.slice(0, 200),
+      mimeType: uploaded.mimeType.slice(0, 80),
+      fileSizeBytes: uploaded.fileSizeBytes,
+      updatedAt: serverTimestamp(),
+    });
+    // Propagate replaced URL cleanly to books / homeAppearance / siteBranding if referenced
+    const oldUrl = asset.downloadUrl;
+    for (const b of books) {
+      if (b.coverUrl === oldUrl) {
+        await updateDoc(doc(db, 'books', b.id), {
+          coverUrl: uploaded.downloadUrl,
+          updatedAt: serverTimestamp(),
+        }).catch(() => {});
+      }
+    }
+    if (
+      homeAppearance.draft.heroImageUrl === oldUrl ||
+      homeAppearance.published.heroImageUrl === oldUrl ||
+      homeAppearance.draft.slides.some((s) => s.imageUrl === oldUrl) ||
+      homeAppearance.published.slides.some((s) => s.imageUrl === oldUrl)
+    ) {
+      const replaceSlideUrl = (slides: HomeAppearancePayload['slides']) =>
+        slides.map((s) => (s.imageUrl === oldUrl ? { ...s, imageUrl: uploaded.downloadUrl } : s));
+      await setDoc(
+        doc(db, 'homeAppearance', 'default'),
+        stripUndefined({
+          id: 'default',
+          status: homeAppearance.status,
+          draft: {
+            ...homeAppearance.draft,
+            heroImageUrl:
+              homeAppearance.draft.heroImageUrl === oldUrl
+                ? uploaded.downloadUrl
+                : homeAppearance.draft.heroImageUrl,
+            slides: replaceSlideUrl(homeAppearance.draft.slides),
+          },
+          published: {
+            ...homeAppearance.published,
+            heroImageUrl:
+              homeAppearance.published.heroImageUrl === oldUrl
+                ? uploaded.downloadUrl
+                : homeAppearance.published.heroImageUrl,
+            slides: replaceSlideUrl(homeAppearance.published.slides),
+          },
+          updatedBy: firebaseUser.uid,
+          publishedAt: homeAppearance.publishedAt,
+          updatedAt: serverTimestamp(),
+        })
+      ).catch(() => {});
+    }
+    if (
+      siteBranding.draft.logoUrl === oldUrl ||
+      siteBranding.published.logoUrl === oldUrl ||
+      siteBranding.draft.headerImageUrl === oldUrl ||
+      siteBranding.published.headerImageUrl === oldUrl
+    ) {
+      await setDoc(
+        doc(db, 'siteBranding', 'default'),
+        stripUndefined({
+          id: 'default',
+          status: siteBranding.status,
+          draft: {
+            ...siteBranding.draft,
+            logoUrl:
+              siteBranding.draft.logoUrl === oldUrl
+                ? uploaded.downloadUrl
+                : siteBranding.draft.logoUrl,
+            headerImageUrl:
+              siteBranding.draft.headerImageUrl === oldUrl
+                ? uploaded.downloadUrl
+                : siteBranding.draft.headerImageUrl,
+          },
+          published: {
+            ...siteBranding.published,
+            logoUrl:
+              siteBranding.published.logoUrl === oldUrl
+                ? uploaded.downloadUrl
+                : siteBranding.published.logoUrl,
+            headerImageUrl:
+              siteBranding.published.headerImageUrl === oldUrl
+                ? uploaded.downloadUrl
+                : siteBranding.published.headerImageUrl,
+          },
+          updatedBy: firebaseUser.uid,
+          publishedAt: siteBranding.publishedAt,
+          updatedAt: serverTimestamp(),
+        })
+      ).catch(() => {});
+    }
+    await deleteStoragePathIfExists(asset.storagePath);
+    await logAdminActivity('replace_media', 'mediaAssets', asset.id, `Mengganti file media "${asset.name}"`);
+  };
+
+  const handleDeleteMedia = async (asset: MediaAssetItem) => {
+    await deleteDoc(doc(db, 'mediaAssets', asset.id));
+    await deleteStoragePathIfExists(asset.storagePath);
+    await logAdminActivity('delete_media', 'mediaAssets', asset.id, `Menghapus media "${asset.name}" (${asset.id})`);
+  };
+
+  const handleSaveHomeDraft = async (draft: HomeAppearancePayload) => {
+    if (!firebaseUser) return;
+    await setDoc(
+      doc(db, 'homeAppearance', 'default'),
+      stripUndefined({
+        id: 'default',
+        status: rawHomeAppearance ? homeAppearance.status : 'draft',
+        draft,
+        published: homeAppearance.published,
+        updatedBy: firebaseUser.uid,
+        publishedAt: homeAppearance.publishedAt,
+        updatedAt: serverTimestamp(),
+      })
+    );
+    await logAdminActivity('save_home_draft', 'homeAppearance', 'default', 'Menyimpan draft foto & banner beranda');
+  };
+
+  const handlePublishHome = async (payload: HomeAppearancePayload) => {
+    if (!firebaseUser) return;
+    await setDoc(
+      doc(db, 'homeAppearance', 'default'),
+      stripUndefined({
+        id: 'default',
+        status: 'published',
+        draft: payload,
+        published: payload,
+        updatedBy: firebaseUser.uid,
+        publishedAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      })
+    );
+    await logAdminActivity('publish_home_appearance', 'homeAppearance', 'default', 'Mempublikasikan tampilan foto & banner beranda');
+  };
+
+  const handleSaveBrandingDraft = async (draft: SiteBrandingPayload) => {
+    if (!firebaseUser) return;
+    await setDoc(
+      doc(db, 'siteBranding', 'default'),
+      stripUndefined({
+        id: 'default',
+        status: rawSiteBranding ? siteBranding.status : 'draft',
+        draft,
+        published: siteBranding.published,
+        updatedBy: firebaseUser.uid,
+        publishedAt: siteBranding.publishedAt,
+        updatedAt: serverTimestamp(),
+      })
+    );
+    await logAdminActivity('save_branding_draft', 'siteBranding', 'default', 'Menyimpan draft logo & header website');
+  };
+
+  const handlePublishBranding = async (payload: SiteBrandingPayload) => {
+    if (!firebaseUser) return;
+    await setDoc(
+      doc(db, 'siteBranding', 'default'),
+      stripUndefined({
+        id: 'default',
+        status: 'published',
+        draft: payload,
+        published: payload,
+        updatedBy: firebaseUser.uid,
+        publishedAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      })
+    );
+    await logAdminActivity('publish_site_branding', 'siteBranding', 'default', 'Mempublikasikan logo & header website');
   };
 
   const handleLogReadingSession = async (payload: {
@@ -4627,6 +5003,7 @@ export default function App() {
       busy={authBusy}
       errorMessage={authError}
       infoMessage={authInfo}
+      branding={publishedBranding}
       onChangeMode={handleAuthModeChange}
       onMemberLogin={handleMemberLogin}
       onMemberRegister={handleMemberRegister}
@@ -4675,6 +5052,7 @@ export default function App() {
           activeId={adminTab}
           collapsed={sidebarCollapsed}
           mobileOpen={mobileMenuOpen}
+          branding={publishedBranding}
           onToggleCollapse={() => setSidebarCollapsed((c) => !c)}
           onCloseMobile={() => setMobileMenuOpen(false)}
           onBrandClick={() => setAdminTab('aktivitas')}
@@ -4696,6 +5074,7 @@ export default function App() {
           activeLabelHint={sidebarLabelHint}
           collapsed={sidebarCollapsed}
           mobileOpen={mobileMenuOpen}
+          branding={publishedBranding}
           onToggleCollapse={() => setSidebarCollapsed((c) => !c)}
           onCloseMobile={() => setMobileMenuOpen(false)}
           onBrandClick={() => {
@@ -4730,13 +5109,33 @@ export default function App() {
             >
               <Menu className="w-5 h-5" />
             </button>
-            <button
-              type="button"
-              onClick={() => navigate('katalog')}
-              className="md:hidden focus:outline-none"
-            >
-              <TatangLibLogo compact />
-            </button>
+            {publishedBranding.placements.topbar.enabled && (
+              <button
+                type="button"
+                onClick={() => navigate('katalog')}
+                className="md:hidden focus:outline-none"
+              >
+                <TatangLibLogo compact branding={publishedBranding} placement="topbar" />
+              </button>
+            )}
+            {publishedBranding.placements.topbar.enabled &&
+              (publishedBranding.logoUrl || publishedBranding.placements.topbar.showHeaderImage) && (
+                <button
+                  type="button"
+                  onClick={() => navigate('katalog')}
+                  className="hidden md:inline-flex items-center gap-2 focus:outline-none shrink-0"
+                >
+                  <TatangLibLogo branding={publishedBranding} placement="topbar" />
+                  {publishedBranding.placements.topbar.showHeaderImage && publishedBranding.headerImageUrl && (
+                    <img
+                      src={publishedBranding.headerImageUrl}
+                      alt={publishedBranding.headerImageAlt || 'Header'}
+                      referrerPolicy="no-referrer"
+                      className="h-9 w-28 rounded border border-[#CBE0EE] object-cover"
+                    />
+                  )}
+                </button>
+              )}
             <button
               type="button"
               onClick={() => navigate('pencarian-lanjutan')}
@@ -4906,13 +5305,57 @@ export default function App() {
           <div className="space-y-12">
             {/* Editorial Split Hero */}
             <section className="space-y-6">
+              {publishedBranding.placements.hero.enabled &&
+                (publishedBranding.placements.hero.showHeaderImage && publishedBranding.headerImageUrl ? (
+                  <div className="relative rounded-xl overflow-hidden border border-[#CBE0EE] bg-white">
+                    <img
+                      src={publishedBranding.headerImageUrl}
+                      alt={publishedBranding.headerImageAlt || 'Header Tatang Lib'}
+                      referrerPolicy="no-referrer"
+                      className={`w-full h-32 sm:h-44 ${
+                        publishedBranding.placements.hero.objectFit === 'contain'
+                          ? 'object-contain bg-[#EFF7FC] p-2'
+                          : 'object-cover'
+                      }`}
+                    />
+                    {(publishedBranding.headerOverlayText || publishedBranding.placements.hero.showLogo) && (
+                      <div className="absolute inset-0 bg-gradient-to-r from-[#0F2740]/75 via-[#0F2740]/35 to-transparent px-6 flex items-center justify-between gap-4">
+                        <div className="flex items-center gap-3">
+                          {publishedBranding.placements.hero.showLogo && (
+                            <div className="bg-white/95 rounded-xl px-3 py-2">
+                              <TatangLibLogo branding={publishedBranding} placement="hero" />
+                            </div>
+                          )}
+                          {publishedBranding.headerOverlayText && (
+                            <p className="text-sm sm:text-base font-semibold text-white">
+                              {publishedBranding.headerOverlayText}
+                            </p>
+                          )}
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                ) : publishedBranding.placements.hero.showLogo || publishedBranding.placements.hero.showBrandText ? (
+                  <div
+                    className={`flex ${
+                      publishedBranding.placements.hero.align === 'center'
+                        ? 'justify-center'
+                        : publishedBranding.placements.hero.align === 'right'
+                          ? 'justify-end'
+                          : 'justify-start'
+                    }`}
+                  >
+                    <TatangLibLogo branding={publishedBranding} placement="hero" />
+                  </div>
+                ) : null)}
+
               <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-stretch">
                 <div className="lg:col-span-7 bg-white border border-[#DCE7EE] rounded-xl p-8 lg:p-10 flex flex-col justify-between gap-8 shadow-xs">
                   <div className="space-y-4">
                     <div className="inline-flex items-center gap-2">
                       <span className="w-2 h-2 rounded-full bg-[#B91C1C]" aria-hidden="true" />
                       <p className="text-xs font-mono uppercase tracking-widest text-[#0369A1] font-medium">
-                        Tatang Lib · Koleksi Digital Terkurasi
+                        {publishedHome.heroEyebrow || 'Tatang Lib · Koleksi Digital Terkurasi'}
                       </p>
                     </div>
                     <h1 className="text-3xl sm:text-4xl lg:text-5xl font-semibold text-[#0F2740] leading-[1.12] tracking-tight">
@@ -4966,17 +5409,88 @@ export default function App() {
                 </div>
 
                 <div className="lg:col-span-5 relative rounded-xl overflow-hidden border border-[#DCE7EE] min-h-[260px] lg:min-h-0">
-                  <img
-                    src={HERO_LIBRARY_IMAGE}
-                    alt="Ruang baca arsitektural Tatang Lib dengan pencahayaan alami"
-                    referrerPolicy="no-referrer"
-                    className="w-full h-full lg:h-full object-cover"
-                  />
-                  <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-[#0F2740]/85 via-[#0F2740]/45 to-transparent p-5">
-                    <p className="text-xs font-mono text-[#EFF7FC]">
-                      Ruang Baca Tatang Lib · Akses Daring 24 Jam
-                    </p>
-                  </div>
+                  {activeHomeSlides.length > 0 ? (
+                    (() => {
+                      const safeIdx = homeCarouselIdx % activeHomeSlides.length;
+                      const slide = activeHomeSlides[safeIdx];
+                      return (
+                        <>
+                          <img
+                            src={slide.imageUrl}
+                            alt={slide.title || 'Banner Tatang Lib'}
+                            referrerPolicy="no-referrer"
+                            className="w-full h-full object-cover"
+                          />
+                          <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-[#0F2740]/90 via-[#0F2740]/55 to-transparent p-5 space-y-1">
+                            {slide.title && (
+                              <p className="text-sm font-semibold text-white">{slide.title}</p>
+                            )}
+                            {slide.description && (
+                              <p className="text-xs text-[#E0F2FE] line-clamp-2">{slide.description}</p>
+                            )}
+                            {!slide.title && !slide.description && (
+                              <p className="text-xs font-mono text-[#EFF7FC]">
+                                {publishedHome.heroCaption || 'Ruang Baca Tatang Lib · Akses Daring 24 Jam'}
+                              </p>
+                            )}
+                          </div>
+                          {activeHomeSlides.length > 1 && (
+                            <>
+                              <button
+                                type="button"
+                                aria-label="Slide sebelumnya"
+                                onClick={() =>
+                                  setHomeCarouselIdx(
+                                    (prev) => (prev - 1 + activeHomeSlides.length) % activeHomeSlides.length
+                                  )
+                                }
+                                className="absolute left-3 top-1/2 -translate-y-1/2 p-1.5 rounded-full bg-white/85 text-[#0F2740] hover:bg-white shadow"
+                              >
+                                <ChevronLeft className="w-4 h-4" />
+                              </button>
+                              <button
+                                type="button"
+                                aria-label="Slide berikutnya"
+                                onClick={() =>
+                                  setHomeCarouselIdx((prev) => (prev + 1) % activeHomeSlides.length)
+                                }
+                                className="absolute right-3 top-1/2 -translate-y-1/2 p-1.5 rounded-full bg-white/85 text-[#0F2740] hover:bg-white shadow"
+                              >
+                                <ChevronRight className="w-4 h-4" />
+                              </button>
+                              <div className="absolute top-3 right-3 flex items-center gap-1.5 bg-[#0F2740]/60 px-2 py-1 rounded-full">
+                                {activeHomeSlides.map((s, idx) => (
+                                  <button
+                                    key={s.id}
+                                    type="button"
+                                    aria-label={`Slide ${idx + 1}`}
+                                    onClick={() => setHomeCarouselIdx(idx)}
+                                    className={`w-2 h-2 rounded-full transition-colors ${
+                                      idx === safeIdx ? 'bg-white' : 'bg-white/40'
+                                    }`}
+                                  />
+                                ))}
+                              </div>
+                            </>
+                          )}
+                        </>
+                      );
+                    })()
+                  ) : (
+                    <>
+                      <img
+                        src={publishedHome.heroImageUrl || HERO_LIBRARY_IMAGE}
+                        alt="Ruang baca arsitektural Tatang Lib dengan pencahayaan alami"
+                        referrerPolicy="no-referrer"
+                        className="w-full h-full lg:h-full object-cover"
+                      />
+                      <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-[#0F2740]/85 via-[#0F2740]/45 to-transparent p-5">
+                        <p className="text-xs font-mono text-[#EFF7FC]">
+                          {publishedHome.heroCaption || 'Ruang Baca Tatang Lib · Akses Daring 24 Jam'}
+                        </p>
+                      </div>
+                    </>
+                  )}
                 </div>
               </div>
 
@@ -5557,12 +6071,12 @@ export default function App() {
 
         {activeNav === 'explorer-3d' && (
           <LibraryExplorer3DView
-            building={activeBuilding3D}
-            floors={effectiveBuildingFloors}
-            rooms={effectiveBuildingRooms}
-            facilities={effectiveBuildingFacilities}
-            shelves={effectiveBuildingShelves}
-            shelfLinks={effectiveBuildingShelfLinks}
+            building={memberBuilding3D}
+            floors={memberBuildingFloors}
+            rooms={memberBuildingRooms}
+            facilities={memberBuildingFacilities}
+            shelves={memberBuildingShelves}
+            shelfLinks={memberBuildingShelfLinks}
             books={books}
             onOpenBook={(bookId) => setDetailBookId(bookId)}
             onExplored={() => {
@@ -5920,11 +6434,22 @@ export default function App() {
               onDeleteShelf={handleDeleteShelf}
               onLinkShelfBook={handleLinkShelfBook}
               onUnlinkShelfBook={handleUnlinkShelfBook}
+              onMoveShelfBook={handleMoveShelfBook}
               onSaveFacility={handleSaveFacility}
               onDeleteFacility={handleDeleteFacility}
               onSaveAsset={handleSaveAsset}
               onDeleteAsset={handleDeleteAsset}
               onSeedDemoBuilding={handleSeedDemoBuilding}
+              mediaAssets={mediaAssets}
+              homeAppearance={homeAppearance}
+              siteBranding={siteBranding}
+              onUploadMedia={handleUploadMedia}
+              onReplaceMediaFile={handleReplaceMediaFile}
+              onDeleteMedia={handleDeleteMedia}
+              onSaveHomeDraft={handleSaveHomeDraft}
+              onPublishHome={handlePublishHome}
+              onSaveBrandingDraft={handleSaveBrandingDraft}
+              onPublishBranding={handlePublishBranding}
               onOpenMemberProfile={() => navigate('profil')}
               onGoToAdminLogin={() => navigate('admin-login')}
             />
@@ -5934,9 +6459,20 @@ export default function App() {
       {/* Quiet Editorial Footer */}
       <footer className="border-t border-[#CBE0EE] bg-[#EFF7FC] mt-auto">
         <div className="max-w-[1360px] mx-auto px-6 py-6 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-slate-600">
-          <p className="font-medium text-[#0F2740]">
-            Tatang Lib <span className="font-normal text-slate-600">— Perpustakaan Digital &amp; Ruang Baca Daring</span>
-          </p>
+          {publishedBranding.placements.footer.enabled ? (
+            publishedBranding.placements.footer.showLogo ? (
+              <TatangLibLogo branding={publishedBranding} placement="footer" />
+            ) : (
+              <p className="font-medium text-[#0F2740]">
+                {publishedBranding.brandName || 'Tatang Lib'}{' '}
+                <span className="font-normal text-slate-600">
+                  — {publishedBranding.brandTagline || 'Perpustakaan Digital & Ruang Baca Daring'}
+                </span>
+              </p>
+            )
+          ) : (
+            <span />
+          )}
           <div className="flex flex-wrap items-center gap-4">
             <button
               type="button"

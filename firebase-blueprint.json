@@ -686,6 +686,49 @@
         "summary": { "type": "string" }
       },
       "required": ["id", "actorId", "actorName", "action", "targetType", "targetId", "summary", "createdAt"]
+    },
+    "MediaAssetItem": {
+      "title": "MediaAssetItem",
+      "description": "Uploaded image asset stored in Firebase Storage and tracked in Media Library.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "name": { "type": "string" },
+        "category": { "type": "string", "enum": ["sampul_buku", "foto_beranda", "logo", "header", "aset_3d", "lainnya"] },
+        "downloadUrl": { "type": "string" },
+        "storagePath": { "type": "string" },
+        "fileName": { "type": "string" },
+        "mimeType": { "type": "string" },
+        "fileSizeBytes": { "type": "integer" },
+        "uploadedBy": { "type": "string" }
+      },
+      "required": ["id", "name", "category", "downloadUrl", "storagePath", "fileName", "mimeType", "fileSizeBytes", "uploadedBy", "createdAt", "updatedAt"]
+    },
+    "HomeAppearanceSettings": {
+      "title": "HomeAppearanceSettings",
+      "description": "Draft and published hero banner / carousel visual configuration for member home page.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "status": { "type": "string", "enum": ["draft", "published"] },
+        "draft": { "type": "object" },
+        "published": { "type": "object" },
+        "updatedBy": { "type": "string" }
+      },
+      "required": ["id", "status", "draft", "published", "updatedBy", "updatedAt"]
+    },
+    "SiteBrandingSettings": {
+      "title": "SiteBrandingSettings",
+      "description": "Draft and published website logo, header banner, and per-placement layout configuration.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "status": { "type": "string", "enum": ["draft", "published"] },
+        "draft": { "type": "object" },
+        "published": { "type": "object" },
+        "updatedBy": { "type": "string" }
+      },
+      "required": ["id", "status", "draft", "published", "updatedBy", "updatedAt"]
     }
   },
   "firestore": {
@@ -844,6 +887,18 @@
     "/adminActivityLogs/{logId}": {
       "schema": { "$ref": "#/entities/AdminActivityLog" },
       "description": "Immutable administrative audit logs."
+    },
+    "/mediaAssets/{assetId}": {
+      "schema": { "$ref": "#/entities/MediaAssetItem" },
+      "description": "Admin-managed uploaded images and media assets linked to Firebase Storage."
+    },
+    "/homeAppearance/{cfgId}": {
+      "schema": { "$ref": "#/entities/HomeAppearanceSettings" },
+      "description": "Draft and published home hero image and carousel banner settings."
+    },
+    "/siteBranding/{cfgId}": {
+      "schema": { "$ref": "#/entities/SiteBrandingSettings" },
+      "description": "Draft and published logo, header banner, and per-location placement rules."
     }
   }
 }
